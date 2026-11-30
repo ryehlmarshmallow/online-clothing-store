@@ -1,0 +1,12 @@
+spring:
+  config:
+    activate:
+      on-profile: docker
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://db:5432/clothing_store}
+    username: ${DB_USERNAME:clothing}
+    password: ${DB_PASSWORD:clothing}
+
+app:
+  storage:
+    endpoint: ${S3_ENDPOINT:http://rustfs:9000}

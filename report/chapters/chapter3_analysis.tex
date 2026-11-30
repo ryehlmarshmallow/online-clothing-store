@@ -1,0 +1,737 @@
+% ============================================================
+% CHAPTER 3: ANALYSIS
+% ============================================================
+\section{Analysis}
+\label{ch:analysis}
+
+This chapter analyses the behaviour of the Online Clothing Store System. It fixes the actors and their boundaries, inventories all 19 functional use cases and traces them to requirements, models the use-case relationships and subsystem boundaries, specifies the critical use cases in structured form, and then formalises process dynamics through swimlane activity diagrams and sequence diagrams. Every model in this chapter is grounded in the implemented REST endpoints, services, repositories and adapters documented in Chapter~\ref{ch:design}; a diagram that could not be verified against the code was either corrected or explicitly marked as out of scope.
+
+\subsection{Actors and Responsibilities}
+\label{sec:analysis-actors}
+
+The system defines ten actors: six human or role actors and four external systems. Table~\ref{tab:analysis-actors} repeats the boundary definitions of Chapter~\ref{ch:planning} in analysis form and adds the concrete authority each actor has over inventory, order and credit data. The separation matters because several business rules (price change, refund, stock adjustment, credit correction) are enforced by role rather than by screen.
+
+\begingroup
+\small
+\begin{xltabular}{\textwidth}{L{3.7cm}Y}
+\caption{System actors and their authority boundaries}
+\label{tab:analysis-actors}\\
+\toprule
+\headrow{Actor} & \headrow{Responsibilities and authority boundaries} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Actor} & \headrow{Responsibilities and authority boundaries} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Guest & Browse, search and filter the catalogue, inspect size/colour variants, keep a local cart, check out with recipient name, phone and address, and track an order with order code and phone. No try-on, no credit balance, no order history. Guest checkout is fully supported. \\
+\addlinespace
+Registered Customer & All guest capabilities plus authentication, a verified phone number, virtual try-on, a credit balance and ledger, order history, account-based VIP benefits, and control over personal images and consent. Generalises both Guest and User. \\
+\addlinespace
+User & The generalised base actor for every signed-in principal; it owns UC-05: Log In and Log Out and is inherited by Registered Customer and Staff, and through them by Manager and Administrator. Login is therefore modelled once for the whole role hierarchy. \\
+\addlinespace
+Staff & Confirm cash-on-delivery orders and process orders, receive stock, update shipment data, inspect returned items and raise exchange or refund cases. Staff may edit catalogue content and submit price approvals: UC-11 is a Staff use case inherited by Manager and Administrator, and a base-price or variant price change made by staff becomes a pending approval request rather than an immediate write. Inherits User. \\
+\addlinespace
+Manager & Approve or reject refunds, manual stock adjustments, price changes, promotion activation and manual credit corrections; configure VIP thresholds and storewide percentage promotions; read business reports. Cannot approve a request they created themselves. Inherits Staff. \\
+\addlinespace
+Administrator & Manage users, roles and operational system parameters. Holds manager permissions and additionally owns the user, configuration and report endpoints. Inherits Manager. \\
+\addlinespace
+Payment Gateway & Authorise and confirm online payments and return an authenticated transaction reference. The store never stores raw card credentials; the mock provider and the VNPay sandbox implement the same adapter contract. \\
+\addlinespace
+AI Try-On Service & Generate a single-garment visualisation through the provider adapter. A deterministic mock is used in development and automated tests; a live HTTP provider can be selected by configuration. \\
+\addlinespace
+Delivery Provider & Accept shipment dispatches and return tracking status when integrated. Because carrier integration is optional, manual carrier and tracking-number entry is the operational fallback. \\
+\addlinespace
+Facebook Page & Marketing and referral channel only. A referral link carries UTM parameters that are stored on the resulting order for attribution; the page has no authority over inventory, orders or credit. \\
+\end{xltabular}
+\endgroup
+
+\subsection{Use-Case Inventory and Traceability}
+\label{sec:usecase-inventory}
+
+Use cases are organised around user and business goals rather than screen views. Core capabilities are Must requirements, while external integrations (delivery API, Facebook referral) are optional Could enhancements. Table~\ref{tab:usecase-inventory} is the reference for the rest of the chapter: every detailed specification, activity diagram and sequence diagram in Sections~\ref{sec:detailed-uc}--\ref{sec:sequence} names one of these identifiers.
+
+\begingroup
+\footnotesize
+\begin{xltabular}{\textwidth}{L{1.35cm} L{2.85cm} L{2.55cm} Y L{2.1cm}}
+\caption{Use-case inventory and requirement traceability}
+\label{tab:usecase-inventory}\\
+\toprule
+\headrow{ID} & \headrow{Use case} & \headrow{Primary actor(s)} & \headrow{Goal and result} & \headrow{Traceability} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{ID} & \headrow{Use case} & \headrow{Primary actor(s)} & \headrow{Goal and result} & \headrow{Traceability} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+UC-01 & Browse, search and filter catalogue & Guest & Discover products, search by keyword, narrow by category, size, colour and price. & FR-01 \\
+UC-02 & View product and variant details & Guest & Inspect garment details, size/colour combinations, live availability and price. & FR-02 \\
+UC-03 & Manage shopping cart & Guest & Add variants, change quantities, review line pricing, remove items. & FR-03 \\
+UC-04 & Register and verify phone OTP & Guest & Create an account, verify the phone number with an OTP and receive the one-time free-try grant. & FR-05, FR-19, FR-22 \\
+UC-05 & Log in and log out & User & Authenticate with a password, receive a session cookie, and end the session. No OTP on login. & FR-05 \\
+UC-06 & Checkout and place order & Guest, Payment Gateway & Place an order with delivery and payment data while atomically reserving variant stock for two operating hours. & FR-04, FR-06--08, FR-13--14 \\
+UC-07 & Track order status & Guest & Follow fulfilment and delivery from the account or with order code and phone. & FR-09 \\
+UC-08 & Generate virtual try-on & Registered Customer, AI Try-On Service & Grant consent, upload one portrait, choose one garment and receive an AI visualisation with exactly-once credit accounting. & FR-20--23, FR-27--29 \\
+UC-09 & Purchase credits or monthly plan & Registered Customer, Payment Gateway & Buy a prepaid pack or the 30-day plan; settle it through an idempotent callback and append the ledger grant. & FR-08, FR-24--26 \\
+UC-10 & Manage consent and try-on images & Registered Customer & Review the active consent version, withdraw consent, delete an input or output image. & FR-27, FR-28 \\
+UC-11 & Manage products and variants & Staff (inherited by Manager and Administrator) & Create, edit or hide products; maintain the SKU, size/colour matrix and pricing, where a staff base-price or variant price edit is routed to Manager approval. & FR-10, FR-11 \\
+UC-12 & Receive stock and record movement & Staff & Record received quantities per SKU against a supplier/batch reference and write an audited stock movement. & FR-12 \\
+UC-13 & Fulfil order and update shipment & Staff, Delivery Provider & Confirm, prepare, ship and complete an order, recording the carrier and tracking number. & FR-07, FR-14, FR-31 \\
+UC-14 & Process exchange or refund case & Registered Customer, Staff & Open a post-delivery case, record the physical inspection, restock or exchange, and obtain refund approval. & FR-15, FR-18 \\
+UC-15 & Approve sensitive managerial actions & Manager & Review and authorise or reject refunds, price changes, stock adjustments, promotion activation and credit corrections. & FR-18 \\
+UC-16 & Manage VIP tiers and promotions & Manager & Maintain spend-based VIP thresholds and discounts, and configure a storewide percentage promotion. & FR-16, FR-17 \\
+UC-17 & Review business reports & Manager & Inspect orders, revenue, inventory turnover, try-on usage, AI cost ratio and export the summary as CSV. & FR-30 \\
+UC-18 & Manage users and system configuration & Administrator & Administer employee accounts and roles; edit the operational parameters that drive reservations, retention and cost guards. & FR-18, NFR-06 \\
+UC-19 & Open referral or catalogue link & Guest, Facebook Page & Land on a product or collection through a social referral link whose UTM parameters are attributed to the resulting order. & FR-32 (Could) \\
+\end{xltabular}
+\endgroup
+
+\subsection{Important Use-Case Relationships}
+\label{sec:usecase-relationships}
+
+\begin{itemize}
+    \item \textbf{Actors, associations and role inheritance.} Human and role actors always point into the use cases they initiate, while external systems never initiate store behaviour: the Payment Gateway, the AI Try-On Service, the Delivery Provider and the Facebook Page are the target of a dashed \texttt{«uses»} association from the use case that calls them. \emph{User} is the only actor associated with UC-05, and the human roles reach that association only through generalisation: Registered Customer and Staff inherit User, Manager inherits Staff, and Administrator inherits Manager.
+    \item \textbf{Include and extend set.} UC-06 includes stock reservation; the online-payment and cash-on-delivery behaviours extend UC-06, and online payment uses the Payment Gateway. UC-08 includes consent recording and credit deduction. UC-09 includes the append-only ledger grant. UC-10 includes the scheduled retention purge. UC-13 includes the stock deduction at shipment, UC-14 includes the creation of an approval request, and UC-15 includes the requester-independence check.
+    \item \textbf{External system participation.} UC-19 uses the Facebook Page for referral attribution; UC-08 uses the AI Try-On Service; UC-06 and UC-09 use the Payment Gateway; UC-13 uses the Delivery Provider when carrier integration is enabled.
+    \item \textbf{UC-06 and atomic stock reservation.} Checkout re-reads every variant, recomputes prices, promotion discount and VIP discount on the server, and then performs one conditional update per line inside a single transaction. The transaction is aborted if any line cannot be reserved, so a partially reserved order can never be persisted.
+    \item \textbf{UC-06 and payment confirmation.} A \codeb{BANK\_TRANSFER\_QR} or VNPay order is initialised through the payment adapter and settled by the gateway callback, which moves the order from \texttt{NEW} to \texttt{CONFIRMED} and marks it paid; the mock callback follows the same path, so such an order may be confirmed immediately and is never confirmed manually. Cash on delivery is the only method that waits for staff confirmation, and it must be confirmed before the reservation expires or the expiry job releases it. An unpaid non-COD order cannot be confirmed by staff at all.
+    \item \textbf{UC-05 and session management.} Login accepts an e-mail address or a phone number plus a password, rejects a disabled account, verifies the BCrypt hash and issues a 24-hour HS256 JWT in an \texttt{HttpOnly}, \texttt{SameSite=Lax} cookie; the client then redirects by role. No OTP is requested on a normal login. Logout clears that cookie and drops the cached user state, and the absence of a server-side session store means there is nothing else to invalidate.
+    \item \textbf{UC-04 and the free-try grant.} The OTP step belongs to registration and phone verification, not to login. The three free try-ons are granted at verification time, keyed by phone number so the grant is idempotent even if verification is replayed.
+    \item \textbf{UC-08 and the consent gate.} Try-on strictly includes an active consent record whose purpose covers try-on, a verified phone number and an available credit. Consent is checked before the portrait is stored, so a request without consent never writes a customer image to object storage.
+    \item \textbf{UC-08 and credit integrity.} One credit is deducted only after the provider has returned an image and that image has been stored successfully. A timeout, a provider error, an unreadable portrait or a failed output write leaves the session in \texttt{TIMEOUT} or \texttt{FAILED} with no ledger row, so there is no provisional charge to reverse.
+    \item \textbf{UC-09 and idempotency.} The payment transaction row is locked pessimistically, and a second callback for a transaction that is already successful returns without granting credits again. The ledger additionally carries a unique idempotency key derived from the transaction identifier.
+    \item \textbf{UC-14 and managerial approval.} A refund that passes inspection is not paid out by staff. The case moves to \codeb{AWAITING\_MANAGER}, an approval request is created, and only an independent manager approval restocks the items, marks the order refunded and reverses the customer's accumulated spend. An exchange, by contrast, is finalised atomically at inspection.
+    \item \textbf{UC-15 and maker--checker separation.} Every sensitive request records its requester. The approval service rejects a review by the requester with a forbidden error, which turns the approval queue into a genuine maker--checker control rather than a second confirmation button.
+\end{itemize}
+
+\subsection{Use-Case Diagrams}
+\label{sec:usecase-diagrams}
+
+The visual models are organised into one general diagram and two subsystem boundary diagrams. All diagrams are authored in PlantUML from sources kept in \code{report/plantuml/} and rendered at high resolution into \code{report/figures/}; the report and the sources therefore stay consistent.
+
+\subsubsection{General Use-Case Diagram}
+
+Figure~\ref{fig:general_uc} shows the overall use-case architecture. The ten actors of Table~\ref{tab:analysis-actors} surround three subsystems: the Storefront Subsystem (UC-01 to UC-07 plus the referral entry point UC-19), the Virtual Try-On and Credit Billing Subsystem (UC-08 to UC-10), and the Back-Office Subsystem (UC-11 to UC-18). Dashed \texttt{«uses»} arrows mark external system participation, and role inheritance keeps the diagram readable while preserving the permission hierarchy: Registered Customer generalises Guest and User, Staff generalises User, Manager generalises Staff, and Administrator generalises Manager. Only User is associated with UC-05, so login is never duplicated per role.
+
+\reportfigure[\linewidth]{figures/usecase/usecase_general.png}{General use-case diagram of the Online Clothing Store System}{fig:general_uc}
+
+\subsubsection{Subsystem Use-Case Diagrams}
+
+\paragraph{Storefront and Checkout Subsystem}
+Figure~\ref{fig:storefront_uc} expands the storefront boundary. It shows the two shipping/payment routes that checkout can take and the included reservation behaviour, which is the part of the subsystem with the strongest integrity requirement.
+
+\reportfigure[\linewidth]{figures/usecase/usecase_storefront.png}{Storefront and checkout subsystem use-case diagram}{fig:storefront_uc}
+
+\paragraph{Virtual Try-On and Credit Billing Subsystem}
+Figure~\ref{fig:tryon_uc} expands the try-on and billing boundary: consent recording and credit deduction are included by UC-08, the ledger grant is included by UC-09, and retention enforcement is included by UC-10.
+
+\reportfigure[\linewidth]{figures/usecase/usecase_tryon.png}{Virtual try-on and credit billing subsystem use-case diagram}{fig:tryon_uc}
+
+\subsection{Detailed Use-Case Specifications}
+\label{sec:detailed-uc}
+
+The eight use cases below carry the highest security, financial or data-integrity risk, so they are specified in structured form (Tables~\ref{tab:uc04}--\ref{tab:uc15}). Each specification was verified against the implemented flow; where the implementation is stricter than the original plan, the specification follows the implementation.
+
+\subsubsection{UC-04: Register and Verify Phone OTP}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-04: Register and verify phone OTP}
+\label{tab:uc04}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: Guest. Supporting: auth service, OTP service, SMS adapter, rate limiter, credit ledger. \\
+\addlinespace
+Goal & Create an account and bind one verified phone number to it so that the free-try and anti-abuse rules can be enforced. \\
+\addlinespace
+Preconditions & No existing account with the same e-mail or phone; the user can receive an SMS. \\
+\addlinespace
+Trigger & The visitor submits the registration form or selects the ``Verify phone'' action in the account area. \\
+\addlinespace
+Main success flow & 1. The system validates e-mail uniqueness, phone uniqueness and password strength.\\
+& 2. A customer account is created with \code{phoneVerified = false} and a signed-in session is returned.\\
+& 3. The user requests an OTP; the system sends a six-digit code with a five-minute lifetime and stores it with an attempt counter. Dispatch is limited to five sends per phone and five per user in ten minutes.\\
+& 4. The user submits the code. The system checks expiry, the five-attempt limit and the code itself.\\
+& 5. The account is marked verified, the phone is bound (rejecting a phone owned by another account) and exactly three free try-ons are appended to the ledger once per phone. \\
+\addlinespace
+Alternative flows & \textbf{1a. E-mail already registered:} registration fails with a conflict error.\\
+& \textbf{1b. Phone already registered:} registration fails with a conflict error and the user is directed to log in.\\
+& \textbf{3a. Send rate limit exceeded:} the send request is rejected until the ten-minute window resets.\\
+& \textbf{4a. Wrong code:} the attempt counter is incremented and the request is rejected; after five attempts the OTP is locked and a new code is required.\\
+& \textbf{4b. Expired code:} the request is rejected and a new code must be requested.\\
+& \textbf{4c. Code requested by another account:} if the phone already belongs to a different account, verification is refused. \\
+\addlinespace
+Postconditions & An active session exists; a verified phone is bound to exactly one account; the free-try grant exists at most once per phone. \\
+\addlinespace
+Business rules & Passwords are stored only as BCrypt hashes. OTP send is limited to 5 requests per phone and 5 per user in 10 minutes; verification is limited to 10 attempts per phone in 10 minutes; the filter additionally limits the endpoints per client IP. The free-try grant is idempotent through the ledger key \codeb{FREE\_TRYON:<phone>}. \\
+\addlinespace
+Traceability & FR-05, FR-19, FR-22; NFR-03. \\
+\end{xltabular}
+\endgroup
+
+\subsubsection{UC-05: Log In and Log Out}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-05: Log in and log out}
+\label{tab:uc05}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: User (generalised), realised by Registered Customer and Staff. Supporting: auth service, JWT service, cookie service, user repository. \\
+\addlinespace
+Goal & Establish, carry and end an authenticated session so that a returning account can act with its role without verifying a phone number again. \\
+\addlinespace
+Preconditions & An active account exists with a BCrypt password hash. For logout, a session cookie is present. \\
+\addlinespace
+Trigger & The user submits the login form, or selects ``Log out''. \\
+\addlinespace
+Main success flow (log in) & 1. The user submits an e-mail address or phone number plus a password.\\
+& 2. The system looks the account up by e-mail, then by phone.\\
+& 3. A disabled account is rejected before any credential check.\\
+& 4. BCrypt verifies the password.\\
+& 5. The system issues a 24-hour HS256 JWT and sets it as an \code{HttpOnly}, \code{SameSite=Lax} cookie on path \code{/}.\\
+& 6. The client redirects to the role's default landing page: \code{/account} (or a safe \code{?redirect=} target) for a customer, \code{/admin/orders} for staff, \code{/admin} for a manager and \code{/admin/users} for an administrator. No OTP is requested on login. \\
+\addlinespace
+Main success flow (log out) & 1. The client posts to \code{/api/v1/auth/logout}.\\
+& 2. The server clears the session cookie with a zero max-age.\\
+& 3. The client drops its cached user and role state. \\
+\addlinespace
+Alternative flows & \textbf{2a. Unknown identifier:} the request is rejected with an authentication error and no account is disclosed.\\
+& \textbf{3a. Disabled account:} the request is rejected even if the password is correct.\\
+& \textbf{4a. Wrong password:} the request is rejected with the same generic message.\\
+& \textbf{5a. Missing or expired cookie:} the authentication filter treats the request as anonymous and a protected endpoint returns an authentication error. \\
+\addlinespace
+Postconditions & On login the browser holds a scoped session cookie and the client knows the role; on logout the cookie is gone and no server-side session remains to invalidate. \\
+\addlinespace
+Business rules & Passwords are stored only as BCrypt hashes and are never logged. The JWT is signed with HS256, kept in an \texttt{HttpOnly}, \texttt{SameSite=Lax} cookie, and its lifetime is configured by \codeb{jwt.ttl-hours}. Login never triggers an OTP: phone verification belongs to UC-04. Logout clears the cookie and the cached user state. \\
+\addlinespace
+Traceability & FR-05; NFR-03. \\
+\end{xltabular}
+\endgroup
+
+\subsubsection{UC-06: Checkout and Place Order}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-06: Checkout and place order}
+\label{tab:uc06}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: Guest or Registered Customer. Supporting: order service, inventory repository, payment gateway for \codeb{BANK\_TRANSFER\_QR} and VNPay, staff for cash-on-delivery confirmation only. \\
+\addlinespace
+Goal & Place a clothing order with verified delivery and payment data while atomically reserving variant-level stock for a bounded holding window. \\
+\addlinespace
+Preconditions & The cart contains at least one item; every variant is active and belongs to an active product; recipient name, phone and address are present. \\
+\addlinespace
+Trigger & The customer selects ``Place order'' on the checkout page. \\
+\addlinespace
+Main success flow & 1. The server re-reads every variant, recomputes unit price (variant override or base price) and rejects unavailable items.\\
+& 2. A valid promotion code and the customer's VIP tier are applied to produce the discount and total.\\
+& 3. For each line, one conditional update reserves stock; if any update affects zero rows the whole transaction rolls back.\\
+& 4. The order is created in \texttt{NEW} with a generated order code, item snapshots and a reservation deadline.\\
+& 5. A \code{RESERVE} stock movement is written for each line.\\
+& 6. For a non-COD method a payment transaction with a unique idempotency key is created and the payment page is returned: VNPay is used when the VNPay provider is enabled, otherwise the mock simulator settles both card and bank-transfer payments. The gateway or mock callback then confirms the order and marks it paid. Cash on delivery creates no transaction and is confirmed by staff instead.\\
+& 7. The response contains the order, its code and the reservation deadline, and the customer is shown the confirmation page immediately. \\
+\addlinespace
+Alternative flows & \textbf{3a. Insufficient stock:} checkout fails with \code{409} and the cart is preserved; no order and no reservation remain.\\
+& \textbf{2a. Invalid or expired promotion:} the request is rejected and the customer must remove the code.\\
+& \textbf{6a. Gateway payment failed or cancelled:} the order stays \texttt{NEW} with a failed payment status; the customer may retry payment or cancel.\\
+& \textbf{7a. Hold expires:} the expiry job releases reserved quantities, writes \code{RELEASE} movements and moves the order to \texttt{EXPIRED}.\\
+& \textbf{8a. Cancellation:} allowed only before \texttt{SHIPPED}; stock is released, and if the order was paid a refund approval request is created. \\
+\addlinespace
+Postconditions & A uniquely identified order exists; inventory is reserved atomically; no raw card data is stored. \\
+\addlinespace
+Business rules & The lifecycle is \texttt{NEW} $\rightarrow$ \texttt{CONFIRMED} $\rightarrow$ \texttt{PREPARING} $\rightarrow$ \texttt{SHIPPED} $\rightarrow$ \texttt{COMPLETED}, with \texttt{CANCELLED} and \texttt{EXPIRED} as terminal alternatives. The hold lasts \codeb{reservation\_hold\_minutes} (default 120) counted only inside the configured operating window (default 09:00--21:00). Quantity per line is capped at 10. Only cash on delivery waits for staff confirmation; \codeb{BANK\_TRANSFER\_QR} and VNPay are confirmed by the gateway or mock callback, and an unconfirmed order is released automatically at expiry. \\
+\addlinespace
+Traceability & FR-04, FR-06--08, FR-13, FR-14; NFR-07. \\
+\end{xltabular}
+\endgroup
+
+\subsubsection{UC-08: Generate Virtual Try-On}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-08: Generate virtual try-on}
+\label{tab:uc08}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: Registered Customer. Supporting: try-on service, consent store, credit ledger, object storage, AI provider adapter. \\
+\addlinespace
+Goal & Produce one visualisation of the customer wearing one selected garment, with explicit consent and exactly-once credit accounting, without blocking the rest of the storefront when the provider fails. \\
+\addlinespace
+Preconditions & The customer is signed in with a verified phone; an active consent record covers the try-on purpose and the disclaimer is accepted; the account has at least one available credit; the product is active. \\
+\addlinespace
+Trigger & The customer selects ``Virtual try-on'' on a product page and uploads a portrait. \\
+\addlinespace
+Main success flow & 1. The service verifies the phone status, the active consent purpose and the per-user rate limit.\\
+& 2. It verifies that at least one credit is available and that the monthly AI spend guardrail has not been reached.\\
+& 3. The portrait is validated (JPEG/PNG/WebP, at most 8~MB) and written to a private key with a 24-hour retention deadline.\\
+& 4. The garment asset and the portrait are passed to the AI adapter inside a virtual-thread task bounded by \codeb{ai\_timeout\_seconds} (default 90~s), with no database transaction held open during the provider call.\\
+& 5. On success the output is stored under a private key with a seven-day retention deadline.\\
+& 6. One credit is consumed under a pessimistic lock on the user row and a \codeb{CONSUME\_TRYON} ledger row is written against the funding lot's expiry.\\
+& 7. The session is marked \texttt{SUCCEEDED} with provider name, latency and estimated cost, and the result is displayed. \\
+\addlinespace
+Alternative flows & \textbf{1a. No consent:} the request is rejected before anything is stored; the client opens the consent dialog.\\
+& \textbf{1b. Phone not verified:} the request is rejected and the OTP flow (UC-04) is offered.\\
+& \textbf{2a. No credit:} the request is rejected and the credit shop (UC-09) is offered.\\
+& \textbf{2b. Monthly AI cap reached:} the request is rejected with a guardrail error; shopping is unaffected.\\
+& \textbf{4a. Timeout:} the session is stored as \texttt{TIMEOUT} with an explanatory message and no ledger row.\\
+& \textbf{4b. Provider error or unreadable portrait:} the session is stored as \texttt{FAILED}; no ledger row.\\
+& \textbf{5a. Output storage failure:} the session is \texttt{FAILED} and no credit is consumed.\\
+& \textbf{6a. Credit could not be charged:} the stored output is deleted and the session is \texttt{FAILED}, so a success is never returned without a ledger entry. \\
+\addlinespace
+Postconditions & On success: an output image exists, exactly one credit row exists, and the session records cost and latency. On failure: no credit is consumed and the failure is explained. \\
+\addlinespace
+Business rules & Three free successful try-ons once per verified phone. Input photos are retained at most 24 hours, outputs at most 7 days, both enforced by an hourly job and by on-demand deletion. Images are never used for training. Results are visual aids and do not guarantee fit. \\
+\addlinespace
+Traceability & FR-20--23, FR-27--29; NFR-02, NFR-04, NFR-05, NFR-06. \\
+\end{xltabular}
+\endgroup
+
+\subsubsection{UC-09: Purchase Credits or Monthly Plan}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-09: Purchase credits or monthly plan}
+\label{tab:uc09}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: Registered Customer. Supporting: payment service, payment-gateway adapter, credit ledger. \\
+\addlinespace
+Goal & Sell a prepaid credit pack or the monthly plan and record exactly one auditable ledger grant per successful payment. \\
+\addlinespace
+Preconditions & The customer is authenticated; the selected offer is active; an online payment method is selected (cash-on-delivery is rejected for credit purchases). \\
+\addlinespace
+Trigger & The customer selects an offer in the credit shop and confirms payment. \\
+\addlinespace
+Main success flow & 1. The offer list is read from \code{credit_offers} (20 credits / 20{,}000~VND; 60 / 50{,}000; 150 / 99{,}000 for 30 days).\\
+& 2. A payment transaction is created with a unique idempotency key and an amount equal to the offer price.\\
+& 3. The gateway adapter returns a payment URL (mock page or VNPay sandbox).\\
+& 4. The customer pays; the gateway calls the callback endpoint.\\
+& 5. VNPay callbacks are verified by HMAC-SHA512 and by an amount check before use.\\
+& 6. The transaction row is locked pessimistically; an already-successful transaction returns \code{200} without side effects.\\
+& 7. For a credit target the ledger receives a \codeb{PURCHASE\_PACK} or \codeb{PURCHASE\_MONTHLY} row with the offer validity (180 or 30 days).\\
+& 8. The credit shop shows the new balance and ledger. \\
+\addlinespace
+Alternative flows & \textbf{2a. Inactive offer:} the request is rejected.\\
+& \textbf{4a. Payment declined:} the transaction becomes \texttt{FAILED}; no credits are granted.\\
+& \textbf{5a. Invalid signature or amount mismatch:} the callback is rejected and the transaction is untouched.\\
+& \textbf{6a. Duplicate callback:} the second callback returns ``already processed'' without granting credits again. \\
+\addlinespace
+Postconditions & The balance reflects the purchase; one gateway transaction maps to exactly one append-only ledger grant. \\
+\addlinespace
+Business rules & Credits are closed-loop, non-transferable and non-redeemable. Prepaid lots expire after 180 days; the monthly plan after 30 days with no renewal and no rollover. Mock callbacks are accepted only when the mock provider is active and can never settle a VNPay transaction. \\
+\addlinespace
+Traceability & FR-08, FR-24--26; NFR-06, NFR-07. \\
+\end{xltabular}
+\endgroup
+
+\subsubsection{UC-13: Fulfil Order and Update Shipment}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-13: Fulfil order and update shipment}
+\label{tab:uc13}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: Staff. Supporting: order service, stock repository, delivery adapter, customer notification. \\
+\addlinespace
+Goal & Move a paid or cash-on-delivery order through picking, packing and dispatch, and keep tracking information available to the customer. \\
+\addlinespace
+Preconditions & The order is in \texttt{CONFIRMED} (to prepare) or \texttt{PREPARING} (to ship); a staff member is authenticated. \\
+\addlinespace
+Trigger & Staff selects an order in the back-office fulfilment queue. \\
+\addlinespace
+Main success flow & 1. Staff confirms a cash-on-delivery order in \texttt{NEW}; confirmation is refused for an unpaid non-COD order, which is confirmed by the payment callback instead.\\
+& 2. Staff marks the order \texttt{PREPARING}, which is the pick-and-pack stage.\\
+& 3. Staff records the carrier and tracking number and marks the order \texttt{SHIPPED}.\\
+& 4. Shipping deducts the reserved quantity from physical stock and writes a \codeb{FULFILL\_DEDUCT} movement per line.\\
+& 5. The customer sees the carrier and tracking number in the tracking view.\\
+& 6. Staff marks the order \texttt{COMPLETED} after hand-over or delivery. For cash-on-delivery this also marks the order paid and records the customer's spend for VIP tiering. \\
+\addlinespace
+Alternative flows & \textbf{1a. Unpaid non-COD order:} confirmation is rejected until the payment callback marks the order paid; an unpaid \codeb{BANK\_TRANSFER\_QR} or VNPay order cannot be confirmed manually.\\
+& \textbf{3a. Carrier integration unavailable:} staff enter the carrier and tracking number directly, and both are stored on the order; no external carrier call is made in this release, and the delivery port remains the integration seam.\\
+& \textbf{4a. Reserved stock no longer available:} shipment is rejected with a conflict error and the order stays in \texttt{PREPARING}.\\
+& \textbf{5a. Cancellation before shipment:} allowed only before \texttt{SHIPPED}; reserved stock is released and, if paid, a refund request is raised. \\
+\addlinespace
+Postconditions & The order has a consistent status, an audited movement trail and recorded shipment data. \\
+\addlinespace
+Business rules & Transitions are strictly sequential and each transition requires the expected predecessor state; cancellation is prohibited after \texttt{SHIPPED}. Stock is deducted exactly once, at shipment, not at confirmation. \\
+\addlinespace
+Traceability & FR-07, FR-14, FR-31. \\
+\end{xltabular}
+\endgroup
+
+\subsubsection{UC-14: Process Exchange or Refund Case}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-14: Process exchange or refund case}
+\label{tab:uc14}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: Registered Customer. Supporting: Staff (intake and inspection), Manager (refund approval), payment service. \\
+\addlinespace
+Goal & Resolve an after-sales exchange or refund with a physical inspection and, for money, an independent managerial approval. \\
+\addlinespace
+Preconditions & The order is \texttt{COMPLETED}; completion is within \codeb{return\_window\_days} (default 7); no other case exists for the order. \\
+\addlinespace
+Trigger & The customer submits a return request from the order history. \\
+\addlinespace
+Main success flow & 1. The case is created in \texttt{OPEN} with a case code, type (exchange or refund), reason code, note and optional evidence URLs.\\
+& 2. Staff receive the parcel and record the inspection result.\\
+& 3. For a passed refund, staff enter a refund amount bounded by the order total; the case moves to \codeb{AWAITING\_MANAGER} and a refund approval request is created.\\
+& 4. A manager (not the inspector) approves; the order is marked refunded, items are restocked with \codeb{RETURN\_RESTOCK} movements and accumulated spend is reversed.\\
+& 5. For a passed exchange, inspection finalises the case atomically: the returned items are restocked and one unit of the replacement variant is deducted, both recorded as movements. \\
+\addlinespace
+Alternative flows & \textbf{1a. Outside the window:} the request is rejected with the configured number of days.\\
+& \textbf{2a. Item fails inspection:} the case is \texttt{REJECTED} and the customer is informed.\\
+& \textbf{3a. Refund amount out of range:} the inspection is rejected until a valid amount is entered.\\
+& \textbf{4a. Manager rejects:} the case is \texttt{REJECTED} with a mandatory note and no money moves.\\
+& \textbf{5a. Replacement unavailable:} the exchange is rejected and no restock is applied. \\
+\addlinespace
+Postconditions & The case is closed or rejected with an auditable inspection note and a consistent stock and payment state. \\
+\addlinespace
+Business rules & One case per order; inspection is mandatory; refunds require a manager who is not the requester; an exchange is finalised at inspection and cannot be finalised twice. \\
+\addlinespace
+Traceability & FR-15, FR-18. \\
+\end{xltabular}
+\endgroup
+
+\subsubsection{UC-15: Approve Sensitive Managerial Actions}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.06}
+\begin{xltabular}{\textwidth}{L{2.7cm} Y}
+\caption{UC-15: Approve sensitive managerial actions}
+\label{tab:uc15}\\
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Item} & \headrow{Specification detail} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Primary / secondary actors & Primary: Manager or Administrator (reviewer). Supporting: Staff or Manager (requester), approval service, domain services that execute the approved action. \\
+\addlinespace
+Goal & Ensure that price changes, stock adjustments, refunds, promotion activation and credit corrections are reviewed by a second authorised person before they take effect. \\
+\addlinespace
+Preconditions & A pending approval request exists with a type, target, payload snapshot, justification and requester. \\
+\addlinespace
+Trigger & A sensitive request is submitted, or a reviewer opens the approval queue. \\
+\addlinespace
+Main success flow & 1. The requester submits the action; the system stores a pending request instead of applying it.\\
+& 2. A manager opens the queue and reviews type, target, payload and justification.\\
+& 3. On approval, the service checks that the reviewer is not the requester and executes the underlying action: apply price, apply stock adjustment, finalise refund, activate promotion, or append a credit adjustment.\\
+& 4. The request records reviewer, note and timestamp; the audit trail is complete. \\
+\addlinespace
+Alternative flows & \textbf{3a. Self-review:} rejected with a forbidden error.\\
+& \textbf{3b. Already reviewed:} rejected with a conflict error; the queue is never applied twice.\\
+& \textbf{3c. Rejection:} the request is marked rejected, and for a return refund the case is marked rejected as well; no other side effect occurs. \\
+\addlinespace
+Postconditions & Every sensitive change is attributable to a requester and an independent reviewer. \\
+\addlinespace
+Business rules & Five request types: \codeb{REFUND}, \codeb{STOCK\_ADJUSTMENT}, \codeb{PRICE\_CHANGE}, \codeb{PROMOTION\_ACTIVATION}, \codeb{CREDIT\_ADJUSTMENT}. Staff price edits always route through approval; manager and administrator edits apply directly. \\
+\addlinespace
+Traceability & FR-18; NFR-03. \\
+\end{xltabular}
+\endgroup
+
+\subsection{Activity and Swimlane Diagrams}
+\label{sec:activity}
+
+The nineteen activity diagrams below model the process view of each use case. Each diagram is a swimlane activity diagram in which the lanes are the actors and internal components that own the work. The diagrams deliberately show the implemented control flow, including the corrections that distinguish the implementation from the first draft of the analysis: a password-only login that is separate from OTP registration, gateway-settled confirmation for online payments with staff confirmation reserved for cash on delivery, per-SKU stock intake, and operational configuration instead of secret configuration.
+
+\subsubsection{Customer and Storefront Subsystem (UC-01 to UC-07 and UC-19)}
+
+\paragraph{UC-01: Browse, Search and Filter Catalogue}
+Figure~\ref{fig:swimlane_uc01} models the catalogue loop across the Customer and Storefront System lanes: a keyword or category request, a filtered and sorted query over active products and variants, and a paginated product grid. Filtering is executed by the API on each request against PostgreSQL rather than by a separate search service or cache.
+
+\reportfigure[0.92\linewidth]{figures/activity/uc01_browse.png}{Swimlane activity diagram: UC-01 browse, search and filter catalogue}{fig:swimlane_uc01}
+
+\paragraph{UC-02: View Product and Variant Details}
+Figure~\ref{fig:swimlane_uc02} shows variant-matrix selection and the availability check that decides whether the add-to-cart action is enabled. Availability is computed from physical stock minus reserved stock, so a variant that is reserved but not yet shipped already reads as unavailable.
+
+\reportfigure[0.92\linewidth]{figures/activity/uc02_view_variant.png}{Swimlane activity diagram: UC-02 view product and variant details}{fig:swimlane_uc02}
+
+\paragraph{UC-03: Manage Shopping Cart}
+Figure~\ref{fig:swimlane_uc03} details cart operations. The cart itself is client state persisted in browser storage; quantity validation against stock and price recalculation happen on the client for feedback and are revalidated by the server at checkout.
+
+\reportfigure[0.92\linewidth]{figures/activity/uc03_manage_cart.png}{Swimlane activity diagram: UC-03 manage shopping cart}{fig:swimlane_uc03}
+
+\paragraph{UC-04: Register and Verify Phone OTP}
+Figure~\ref{fig:swimlane_uc04} models registration and phone verification only: account creation with an unverified phone, the OTP send with its five-minute lifetime and dispatch rate limit, then verification, phone binding and the one-time free-try grant. Authentication of a returning account is modelled separately as UC-05.
+
+\reportfigure[\linewidth]{figures/activity/uc04_register_otp.png}{Swimlane activity diagram: UC-04 register and verify phone OTP}{fig:swimlane_uc04}
+
+\paragraph{UC-05: Log In and Log Out}
+Figure~\ref{fig:swimlane_uc05} separates the session lifecycle. A returning account with a password is authenticated without an OTP and receives the session cookie directly, and the role then decides the landing page: \code{/account} for a customer (or a safe \code{?redirect=} target), \code{/admin/orders} for staff, \code{/admin} for a manager and \code{/admin/users} for an administrator. Logout clears the cookie and the cached user state so the browser returns to the anonymous storefront.
+
+\reportfigure[\linewidth]{figures/activity/uc05_login_logout.png}{Swimlane activity diagram: UC-05 log in and log out}{fig:swimlane_uc05}
+
+\paragraph{UC-06: Checkout and Place Order}
+Figure~\ref{fig:swimlane_uc06} illustrates the multi-party checkout flow. The customer receives an order code and a confirmation page immediately after the reservation succeeds, in \texttt{NEW} status. An online payment confirms the order and marks it paid through the gateway or mock callback; cash on delivery is confirmed later by staff inside the holding window, and an unconfirmed order is released automatically when the window expires.
+
+\reportfigure[\linewidth]{figures/activity/uc06_checkout.png}{Swimlane activity diagram: UC-06 checkout and place order}{fig:swimlane_uc06}
+
+\paragraph{UC-07: Track Order Status}
+Figure~\ref{fig:swimlane_uc07} shows the two tracking modes: authenticated order history and public tracking by order code plus recipient phone, with personal data masked in the public response. There is no live carrier milestone query: the tracking view renders the stored order status together with the carrier and tracking number that staff recorded at shipment.
+
+\reportfigure[\linewidth]{figures/activity/uc07_track_order.png}{Swimlane activity diagram: UC-07 track order status}{fig:swimlane_uc07}
+
+\paragraph{UC-19: Open Referral or Catalogue Link}
+Figure~\ref{fig:swimlane_uc19} illustrates inbound referral handling. The storefront reads UTM parameters from the landing URL, keeps them in the client session, and submits them with the checkout request so that the resulting order records the source and campaign.
+
+\reportfigure[0.92\linewidth]{figures/activity/uc19_referral_link.png}{Swimlane activity diagram: UC-19 open referral or catalogue link}{fig:swimlane_uc19}
+
+\subsubsection{AI Virtual Try-On and Credit Billing Subsystem (UC-08 to UC-10)}
+
+\paragraph{UC-08: Generate Virtual Try-On}
+Figure~\ref{fig:swimlane_uc08} details consent verification, portrait validation, credit and spend-cap checks, three-phase persistence around an adapter invocation with a 90-second deadline, and the two failure exits that leave the ledger untouched.
+
+\reportfigure[\linewidth]{figures/activity/uc08_virtual_tryon.png}{Swimlane activity diagram: UC-08 generate virtual try-on}{fig:swimlane_uc08}
+
+\paragraph{UC-09: Purchase Credits or Monthly Plan}
+Figure~\ref{fig:swimlane_uc09} details the prepaid purchase, the gateway redirect, the idempotency-protected callback and the append-only ledger grant.
+
+\reportfigure[\linewidth]{figures/activity/uc09_purchase_credits.png}{Swimlane activity diagram: UC-09 purchase credits or monthly plan}{fig:swimlane_uc09}
+
+\paragraph{UC-10: Manage Privacy Consent and Try-On Images}
+Figure~\ref{fig:swimlane_uc10} illustrates consent withdrawal, on-demand deletion of an input or output image, and the scheduled retention purge.
+
+\reportfigure[\linewidth]{figures/activity/uc10_manage_images.png}{Swimlane activity diagram: UC-10 manage privacy consent and try-on images}{fig:swimlane_uc10}
+
+\subsubsection{Back-Office and Fulfilment Operations (UC-11 to UC-18)}
+
+\paragraph{UC-11: Manage Products and Variants}
+Figure~\ref{fig:swimlane_uc11} distinguishes the two authoring paths: staff may edit catalogue content, but a staff price change is submitted as a request that a manager must approve, while a manager or administrator edit is applied immediately. Both paths write the same product and variant records; only the price field is gated.
+
+\reportfigure[\linewidth]{figures/activity/uc11_manage_products.png}{Swimlane activity diagram: UC-11 manage products and variants}{fig:swimlane_uc11}
+
+\paragraph{UC-12: Receive Stock and Record Inventory Movement}
+Figure~\ref{fig:swimlane_uc12} models stock intake per SKU against a supplier or batch reference. The received quantity is added to physical stock and an \code{INTAKE} movement is written in the same transaction; there is no purchase-order document and no barcode printing in the implemented system.
+
+\reportfigure[\linewidth]{figures/activity/uc12_receive_stock.png}{Swimlane activity diagram: UC-12 receive stock and record inventory movement}{fig:swimlane_uc12}
+
+\paragraph{UC-13: Fulfil Order and Update Shipment}
+Figure~\ref{fig:swimlane_uc13} details confirmation, picking, dispatch, stock deduction at shipment and completion. The carrier-integration decision puts the manual fallback first so that the two branches do not cross.
+
+\reportfigure[\linewidth]{figures/activity/uc13_fulfill_shipment.png}{Swimlane activity diagram: UC-13 fulfil order and update shipment}{fig:swimlane_uc13}
+
+\paragraph{UC-14: Process Exchange and Refund Case}
+Figure~\ref{fig:swimlane_uc14} shows the seven-day claim window, mandatory staff inspection, atomic exchange finalisation, and the managerial gate that a refund must pass.
+
+\reportfigure[\linewidth]{figures/activity/uc14_exchange_refund.png}{Swimlane activity diagram: UC-14 process exchange and refund case}{fig:swimlane_uc14}
+
+\paragraph{UC-15: Approve Sensitive Managerial Actions}
+Figure~\ref{fig:swimlane_uc15} models the approval engine as an explicit maker--checker step: request, queue, independence check, execution of the underlying action, and an immutable audit record.
+
+\reportfigure[\linewidth]{figures/activity/uc15_approve_actions.png}{Swimlane activity diagram: UC-15 approve sensitive managerial actions}{fig:swimlane_uc15}
+
+\paragraph{UC-16: Manage VIP Tiers and Store Promotions}
+Figure~\ref{fig:swimlane_uc16} illustrates VIP threshold editing (Standard 0\%, Silver 2{,}000{,}000~VND / 3\%, Gold 5{,}000{,}000 / 5\%, Diamond 10{,}000{,}000 / 8\%) and the promotion lifecycle. A manager-created promotion is active immediately and deactivates the previous one; a staff-created promotion waits in \codeb{PENDING\_APPROVAL}. Only a storewide percentage discount is modelled.
+
+\reportfigure[\linewidth]{figures/activity/uc16_vip_promotions.png}{Swimlane activity diagram: UC-16 manage VIP tiers and store promotions}{fig:swimlane_uc16}
+
+\paragraph{UC-17: Review Business and Analytical Reports}
+Figure~\ref{fig:swimlane_uc17} shows the reporting query and the CSV export. The report aggregates paid revenue, paid orders, units sold, stock, turnover, try-on sessions, success rate, AI cost and the AI-cost-to-credit-revenue ratio, and raises the alert when estimated AI cost exceeds 40\% of effective credit revenue; there is no spreadsheet export format.
+
+\reportfigure[0.92\linewidth]{figures/activity/uc17_business_reports.png}{Swimlane activity diagram: UC-17 review business and analytical reports}{fig:swimlane_uc17}
+
+\paragraph{UC-18: Manage Users and System Configuration}
+Figure~\ref{fig:swimlane_uc18} distinguishes account administration from operational configuration. Roles are changed through the user endpoint; the configuration endpoint edits only operational parameters stored in the database (operating hours, reservation hold, return window, AI timeout and AI monthly spend cap). Provider credentials and merchant secrets remain environment variables and are not editable from the browser.
+
+\reportfigure[\linewidth]{figures/activity/uc18_users_config.png}{Swimlane activity diagram: UC-18 manage users and system configuration}{fig:swimlane_uc18}
+
+\subsection{Sequence Diagrams}
+\label{sec:sequence}
+
+The sequence diagrams below add the object-interaction view that the activity diagrams cannot show. Each diagram is modelled as a real round trip: a React page calls the typed API client, the API client calls a Spring REST controller, the controller delegates to a transactional service, and the service interacts with a repository or an external adapter. Participants are named after the implemented classes and files, and messages name the real methods and endpoints, so every diagram can be traced to the code described in Chapter~\ref{ch:design}. Five flows are long enough that a single page would shrink the type below a readable size; they are presented as numbered continuation parts, with identical participants and a note marking where the flow resumes.
+
+\subsubsection{UC-04: Register and Verify Phone OTP}
+
+Figures~\ref{fig:seq_uc04a} and~\ref{fig:seq_uc04b} show the registration path in two parts: account creation with an unverified phone and the OTP send with its five-minute lifetime and dispatch rate limits, then verification, phone binding and the one-time free-try grant. A returning account does not follow this flow at all: it authenticates through UC-05, which is Figure~\ref{fig:seq_uc05}.
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc04_register_a.png}{Sequence diagram: UC-04 (part 1) account creation and OTP dispatch}{fig:seq_uc04a}
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc04_register_b.png}{Sequence diagram: UC-04 (part 2) OTP verification, phone binding and the free-try grant}{fig:seq_uc04b}
+
+\subsubsection{UC-05: Log In and Log Out}
+
+Figure~\ref{fig:seq_uc05} shows the login and logout round trip. The password is verified against the BCrypt hash, a JWT is issued and attached as an \texttt{HttpOnly}, \texttt{SameSite=Lax} cookie, and the client redirects by role; logout clears that cookie. No OTP participates in this flow.
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc05_login.png}{Sequence diagram: UC-05 log in, session cookie issuance and log out}{fig:seq_uc05}
+
+\subsubsection{UC-06: Checkout, Atomic Reservation and Payment}
+
+Figure~\ref{fig:seq_uc06a} follows \code{OrderService.checkout} through price revalidation, the conditional stock update, the reservation deadline computed inside operating hours, and order creation with item snapshots. Figure~\ref{fig:seq_uc06b} follows the payment outcomes: a gateway callback that confirms the order and marks it paid, a failure that leaves the order in \texttt{NEW}, the cash-on-delivery arm that waits for staff confirmation, and the expiry sweep that releases an abandoned hold.
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc06_checkout_a.png}{Sequence diagram: UC-06 (part 1) checkout, conditional reservation and order creation}{fig:seq_uc06a}
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc06_checkout_b.png}{Sequence diagram: UC-06 (part 2) gateway callback, cash-on-delivery and reservation expiry}{fig:seq_uc06b}
+
+\subsubsection{UC-08: Generate Virtual Try-On}
+
+Figure~\ref{fig:seq_uc08a} shows the gates that run before anything is stored: phone verification, an active consent record whose purpose covers try-on, the per-user rate limit, the credit balance and the monthly AI spend cap. Figure~\ref{fig:seq_uc08b} shows the bounded provider call and the ordering that makes the zero-charge guarantee true: the output is stored first, the credit is consumed second, and any failure before the ledger write removes the output and reports a failure.
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc08_tryon_a.png}{Sequence diagram: UC-08 (part 1) consent, entitlement checks and private upload}{fig:seq_uc08a}
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc08_tryon_b.png}{Sequence diagram: UC-08 (part 2) provider call, timeout handling and exactly-once credit consumption}{fig:seq_uc08b}
+
+\subsubsection{UC-09: Purchase Credits or Monthly Plan}
+
+{\setlength{\emergencystretch}{0.5em}
+Figure~\ref{fig:seq_uc09} shows the purchase transaction, the gateway callback, the pessimistic lock that serialises duplicate callbacks, and the append-only ledger grant. The duplicate and declined branches are modelled explicitly, because they are the two ways a credit purchase can go wrong.\par}
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc09_credits.png}{Sequence diagram: UC-09 purchase credits or monthly plan with idempotent callback}{fig:seq_uc09}
+
+\subsubsection{UC-13: Fulfil Order and Update Shipment}
+
+Figure~\ref{fig:seq_uc13a} shows the back-office queue round trip from confirm to prepare and pick list. Figure~\ref{fig:seq_uc13b} shows shipment with the staff-entered carrier and tracking number, the stock deduction that happens only at shipment, and completion with the cash-on-delivery payment and lifetime-spend effect.
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc13_fulfillment_a.png}{Sequence diagram: UC-13 (part 1) queue, confirmation and picking}{fig:seq_uc13a}
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc13_fulfillment_b.png}{Sequence diagram: UC-13 (part 2) shipment, stock deduction and completion}{fig:seq_uc13b}
+
+\subsubsection{UC-14: Process Exchange or Refund Case}
+
+Figure~\ref{fig:seq_uc14a} shows the return case and the mandatory staff inspection, which splits the case into three exits: a rejection with no stock movement, a refund that only records a bounded amount and a pending approval, and an exchange that restocks the returned item and deducts the replacement atomically. Figure~\ref{fig:seq_uc14b} shows the managerial gate that a refund still has to pass: an independent reviewer approves it, the case is finalised with the refund and the restock, and a reviewer cannot approve their own request.
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc14_return_a.png}{Sequence diagram: UC-14 (part 1) return case, staff inspection and the exchange path}{fig:seq_uc14a}
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc14_return_b.png}{Sequence diagram: UC-14 (part 2) independent manager approval and refund finalisation}{fig:seq_uc14b}
+
+\subsubsection{UC-15: Approve Sensitive Managerial Actions}
+
+Figure~\ref{fig:seq_uc15} shows how a sensitive request becomes a pending approval, how the independence rule rejects a self-review, and how approval executes exactly one underlying domain action before the audit fields are written.
+
+\seqfigure[\linewidth]{figures/sequence/seq_uc15_approval.png}{Sequence diagram: UC-15 approve sensitive managerial actions}{fig:seq_uc15}
+
+\subsection{Key Business Rules and Non-Functional Constraints}
+\label{sec:analysis-rules}
+
+Table~\ref{tab:analysis_rules} consolidates the operational policies that cut across use cases. Each rule is implemented in a named component, and the component is what Chapter~\ref{ch:design} specifies. The AI cost guardrail is deliberately expressed against effective credit revenue rather than clothing-order revenue, because try-on is a metered add-on whose cost must be recovered by the offer that funds it.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Key business rules and non-functional constraints} \label{tab:analysis_rules}
+\begin{tabularx}{\textwidth}{L{3.6cm}Y}
+\toprule
+\headrow{Rule area} & \headrow{Requirement and implementing component} \\
+\midrule
+Inventory reservation & Reserved stock is held for \codeb{reservation\_hold\_minutes} (default 120) counted only inside the configured operating window. Holds placed near or after closing carry the remaining duration into the next window. Cash-on-delivery orders wait for staff confirmation; gateway-settled orders are confirmed by their callback. Implemented by the operating-hours calculator and the conditional repository update, released by the expiry job. \\
+\addlinespace
+Order status sequence & The lifecycle is strictly linear: \texttt{NEW} $\rightarrow$ \texttt{CONFIRMED} $\rightarrow$ \texttt{PREPARING} $\rightarrow$ \texttt{SHIPPED} $\rightarrow$ \texttt{COMPLETED}, with \texttt{CANCELLED} and \texttt{EXPIRED} as terminal states. Each transition is guarded by an expected-predecessor check under a pessimistic lock. \\
+\addlinespace
+Phone verification and free try-on & SMS OTP with a five-minute lifetime, a five-attempt lockout, per-phone and per-user rate limits and an IP filter. Exactly three free successful try-ons are granted once per verified phone through an idempotent ledger key. \\
+\addlinespace
+Credit ledger integrity & Append-only ledger. A deduction is written only after a successful generation and stored output; callbacks lock the transaction row and a unique ledger key prevents a second grant. Consumption is attributed to the funding lot's expiry so an expiring pack expires with its own consumptions. \\
+\addlinespace
+AI cost guardrail & Estimated AI cost must stay within 40\% of effective credit revenue for each paid offer, not 40\% of clothing-order revenue. The usage ledger and provider invoices feed the alert raised by the reporting service. \\
+\addlinespace
+Image privacy and retention & Consent must be active before upload. Input portraits are deleted within 24 hours and outputs within 7 days, by an hourly retention job or on demand. Images are never used for model training. \\
+\addlinespace
+Managerial authorisation & Role-based access control at three levels: request matchers, method annotations and the independence check in the approval service. Refunds, stock adjustments, price changes, promotion activation and credit corrections require an independent manager. \\
+\addlinespace
+System resilience & AI latency or outage never blocks browsing, cart or checkout. The adapter call is bounded at 90 seconds and a failure returns to the customer without consuming a credit. \\
+\addlinespace
+Consistency and performance & Catalogue and variant queries target p95 below two seconds. Inventory reservations, payment effects and credit grants execute inside ACID transactions, and concurrency is verified by an $N=20$ test. \\
+\addlinespace
+Integration boundaries & AI try-on, payment gateway, object storage, SMS and delivery are isolated behind adapter interfaces, so a provider can be replaced by configuration without changing domain logic. \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+\subsection{Open Decisions and Assumptions to Validate}
+\label{sec:open-decisions}
+
+The following operational hypotheses remain to be validated during the pilot. They are listed explicitly so that the design in Chapter~\ref{ch:design} is not mistaken for a final commercial commitment.
+
+\begin{enumerate}
+    \item \textbf{Willingness to pay.} The hypothesis that busy working adults value virtual try-on enough to buy credit packs is evaluated by the 20--30 person survey in Iteration~1 (Appendix~\ref{app:survey}).
+    \item \textbf{Seven-day return window.} The window is implemented as a configuration value with a default of seven days; the final value requires sign-off from the store owner before launch.
+    \item \textbf{Recovery after a failed online payment.} The implemented behaviour keeps the order in \texttt{NEW} with a failed payment status until the hold expires. Whether the user interface should offer a direct retry for the same order, or ask the customer to check out again, is still being evaluated.
+    \item \textbf{Automatic versus manual completion.} Carrier integration is optional, so an order becomes \texttt{COMPLETED} through a staff action. Automating completion through carrier webhooks depends on whether a carrier integration is approved.
+    \item \textbf{AI unit economics.} The pilot tariff is provisional and is re-checked after the provider spike, using measured cost per successful generation against the rule that AI cost stays within 40\% of effective credit revenue.
+    \item \textbf{Monthly plan renewal.} The plan deliberately does not auto-renew. Whether to add renewal, rollover or an annual plan is a post-pilot decision.
+\end{enumerate}

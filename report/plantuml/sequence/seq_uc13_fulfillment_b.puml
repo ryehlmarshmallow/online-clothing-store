@@ -1,0 +1,74 @@
+@startuml seq_uc13_fulfillment_b
+' UC-13 (part 2)  Ship, deduct stock, complete/COD paid, tracking, cancel
+' Part 2 of 2 — same participants as the other part(s).
+
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 14
+skinparam dpi 200
+skinparam shadowing false
+skinparam maxMessageSize 70
+skinparam sequenceMessageAlignment left
+skinparam wrapWidth 200
+skinparam sequence {
+ArrowColor #33506B
+ArrowThickness 1.1
+LifeLineBorderColor #9FB3C6
+LifeLineBackgroundColor #E4ECF3
+GroupBorderColor #6E8CA6
+GroupHeaderFontColor #1B2A3A
+ParticipantBorderColor #4A6E8F
+ParticipantBackgroundColor #EEF3F8
+ParticipantFontColor #1B2A3A
+ActorBorderColor #4A6E8F
+ActorBackgroundColor #EEF3F8
+ActorFontColor #1B2A3A
+NoteBorderColor #8FA6B8
+NoteBackgroundColor #F6F9FC
+SequenceGroupBodyBackgroundColor transparent
+SequenceGroupBackgroundColor #F8FAFC
+SequenceGroupHeaderFontSize 13
+}
+hide footbox
+autonumber 15
+
+actor "Staff" as ST
+participant "Fulfillment\nQueuePage\n+ api.ts" as UI <<UI>>
+participant "AdminOrder\nController" as C <<Web>>
+participant "OrderService" as S <<Domain>>
+participant "ProductVariant\nRepository" as VR <<Data>>
+participant "StockMovement\nRepository" as SM <<Data>>
+participant "DeliveryAdapter" as DA <<Infra>>
+
+note over C, S : continued from part 1
+UI -> C : PATCH .../ship
+C -> S : ship(id, req)
+activate S
+S -> VR : fulfillStock
+note over S, VR : stock_qty - :qty and\nreserved_qty - :qty\nWHERE both >= :qty
+alt
+  note right of C : no rows
+  VR --> S : 0
+  S --> C : 409 fulfill
+else
+  note right of C : stock deducted
+  VR --> S : 1
+  S -> SM : FULFILL_DEDUCT (-qty)
+  S -> S : SHIPPED + carrier
+end
+deactivate S
+note over S, VR : ship() stores carrier +\ntracking (DeliveryAdapter)
+note over S : customer: GET /orders/track\n(masked)
+UI -> C : PATCH complete
+C -> S : complete(id)
+activate S
+S -> S : SHIPPED to COMPLETED\n(COD paid)
+deactivate S
+UI -> C : PATCH cancel
+C -> S : cancelByStaff
+activate S
+S -> VR : releaseStock
+S -> SM : RELEASE movement
+S -> S : CANCELLED; PAID,\nApprovalRequest
+deactivate S
+@enduml

@@ -1,0 +1,72 @@
+@startuml uc04_register_otp
+' UC-04  Register and verify phone OTP (registration only; login is UC-05).
+' Wrapped on purpose: the figure has to fit the text width of the report.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Guest|
+start
+:Enter full name, e-mail,
+phone and password;
+
+|#E8F8F5|Storefront System|
+:Reject a duplicate e-mail
+or phone: EMAIL_IN_USE,
+PHONE_IN_USE;
+:Hash the password with BCrypt,
+set role CUSTOMER and tier
+STANDARD, attach the HttpOnly
+cookie with phoneVerified false;
+:Open the OTP challenge;
+
+|#FEF5E7|SMS / OTP Gateway|
+:Rate limit 5 sends per phone
+and per user in 10 minutes;
+:Generate 6 digits with a
+5-minute TTL and hand them
+to the SMS adapter;
+
+|#EBF5FB|Guest|
+:Enter the received code;
+
+|#E8F8F5|Storefront System|
+if (Unused,
+unexpired,
+under 5
+attempts?) then (yes)
+  :Mark the OTP verified and
+  reject another account's phone;
+  :Bind the phone and set
+  phoneVerified true;
+  :Look up the FREE_TRYON
+  ledger key and append
+  3 free try-on credits once,
+  or 0 if a grant exists;
+  |#EBF5FB|Guest|
+  :See the verified account
+  and the 3 free try-ons;
+  stop
+else (no)
+  |#E8F8F5|Storefront System|
+  :Increment the attempt
+  counter and return
+  OTP_INVALID or
+  OTP_EXPIRED past 5;
+endif
+
+|#EBF5FB|Guest|
+:Request a new code and try again;
+stop
+@enduml

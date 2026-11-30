@@ -1,0 +1,136 @@
+@startuml class_domain_core
+' Core aggregates -- derived from domain/entity/*.java
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam nodesep 22
+skinparam ranksep 44
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 11
+skinparam classBorderColor #334155
+skinparam classBackgroundColor #F1F5F9
+skinparam classFontSize 13
+skinparam classAttributeFontSize 12
+hide empty methods
+hide circle
+
+class "User" as User {
+  - id : UUID
+  - email : String [190] {unique}
+  - phone : String [20] {unique}
+  - phoneVerified : boolean
+  - passwordHash : String [100]
+  - fullName : String [120]
+  - role : Role
+  - freeTryOnGranted : boolean
+  - cumulativeSpendVnd : long
+  - vipTier : VipTier
+  - active : boolean
+  - createdAt : Instant
+  - updatedAt : Instant
+  - onCreate()
+  - onUpdate()
+}
+
+class "OtpVerification" as Otp {
+  - id : UUID
+  - userId : UUID
+  - phone : String [20]
+  - otpCode : String [10]
+  - attempts : int
+  - expiresAt : Instant
+  - verifiedAt : Instant
+  - createdAt : Instant
+}
+
+class "Product" as Product {
+  - id : UUID
+  - slug : String [160] {unique}
+  - name : String [200]
+  - category : String [40]
+  - description : String {TEXT}
+  - fabricSpecs : String [500]
+  - sizeChartJson : String {TEXT}
+  - basePriceVnd : long
+  - thumbnailKey : String [300]
+  - garmentTryOnKey : String [300]
+  - status : ProductStatus
+  - createdAt : Instant
+  - updatedAt : Instant
+  - variants : List<ProductVariant>
+}
+
+class "ProductVariant" as Variant {
+  - id : UUID
+  - sku : String [80] {unique}
+  - size : String [10]
+  - color : String [40]
+  - colorHex : String [10]
+  - priceOverrideVnd : Long
+  - stockQty : int
+  - reservedQty : int
+  - active : boolean
+  - version : long {version}
+}
+
+class "StockMovement" as Movement {
+  - id : UUID
+  - movementType : StockMovementType
+  - quantityDelta : int
+  - referenceCode : String [80]
+  - note : String [500]
+  - performedBy : UUID
+  - createdAt : Instant
+}
+
+class "Order" as Order {
+  - id : UUID
+  - orderCode : String [32] {unique}
+  - customerId : UUID
+  - recipientName : String [120]
+  - recipientPhone : String [20]
+  - shippingAddress : String [500]
+  - paymentMethod : PaymentMethod
+  - paymentStatus : PaymentStatus
+  - status : OrderStatus
+  - subtotalVnd : long
+  - discountVnd : long
+  - totalVnd : long
+  - reservationExpiresAt : Instant
+  - carrierName : String [80]
+  - trackingNumber : String [80]
+  - utmSource : String [80]
+  - utmCampaign : String [80]
+  - completedAt : Instant
+  - createdAt : Instant
+  - updatedAt : Instant
+  - items : List<OrderItem>
+  + addItem(item : OrderItem) : void
+}
+
+class "OrderItem" as Item {
+  - id : UUID
+  - productNameSnapshot : String [200]
+  - skuSnapshot : String [80]
+  - sizeSnapshot : String [10]
+  - colorSnapshot : String [40]
+  - unitPriceVnd : long
+  - quantity : int
+}
+
+' ---- associations --------------------------------------------------
+Product "1" -down- "0..*" Variant : variants
+Order "1" *-- "0..*" Item : items
+Variant "1" -- Item : "ordered as (0..*)"
+Variant "1" -- "0..*" Movement : audited by
+Order ..> User : "customerId (no FK)\n "
+Otp ..> User : "userId (no FK)\n "
+
+@enduml

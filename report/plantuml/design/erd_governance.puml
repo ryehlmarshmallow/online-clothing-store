@@ -1,0 +1,98 @@
+@startuml erd_governance
+' Returns / approvals / promotions / config ERD -- matches domain/entity mappings, PostgreSQL
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam entityBorderColor #334155
+skinparam entityBackgroundColor #F8FAFC
+skinparam entityFontSize 12
+skinparam entityAttributeFontSize 10
+skinparam nodesep 18
+skinparam ranksep 40
+hide empty methods
+hide circle
+
+entity "orders" as orders {
+  ● id : uuid
+}
+
+entity "return_cases" as returns {
+  ● id : uuid
+  --
+  case_code : varchar(32) UQ
+  ○ order_id : uuid FK
+  case_type : varchar(20)
+  reason_code : varchar(60)
+  customer_note : varchar(1000)
+  evidence_urls_json : text
+  inspection_status : varchar(20)
+  inspection_note : varchar(1000)
+  inspected_by : uuid
+  replacement_variant_id : uuid
+  refund_amount_vnd : bigint
+  status : varchar(30)
+  created_at : timestamptz
+  updated_at : timestamptz
+}
+
+entity "approval_requests" as approvals {
+  ● id : uuid
+  --
+  request_type : varchar(30)
+  target_entity : varchar(60)
+  target_id : uuid
+  payload_json : text
+  justification : varchar(1000)
+  requested_by : uuid
+  status : varchar(20)
+  reviewed_by : uuid
+  review_note : varchar(1000)
+  reviewed_at : timestamptz
+  created_at : timestamptz
+}
+
+entity "promotions" as promotions {
+  ● id : uuid
+  --
+  code : varchar(40) UQ
+  name : varchar(160)
+  discount_percent : integer
+  starts_at : timestamptz
+  ends_at : timestamptz
+  status : varchar(30)
+  created_at : timestamptz
+  updated_at : timestamptz
+}
+
+entity "vip_tier_configs" as vips {
+  ● tier : varchar(20)
+  --
+  min_spend_vnd : bigint
+  discount_percent : integer
+}
+
+entity "system_configs" as configs {
+  ● config_key : varchar(80)
+  --
+  config_value : varchar(500)
+  description : varchar(500)
+  updated_at : timestamptz
+}
+
+orders ||--o{ returns : "order_id"
+approvals }o..|| returns : "target_id\n "
+approvals }o..|| promotions : "target_id\n "
+
+legend bottom
+  ● PK   |   ○ FK   |   Solid crow's foot: physical FK   |   Dashed crow's foot: logical UUID reference
+end legend
+
+@enduml

@@ -1,0 +1,82 @@
+@startuml seq_uc15_approval
+' ===========================================================================
+' UC-15  Approve sensitive managerial actions
+' Grounded in: ProductAdminService.update (PRICE_CHANGE),
+'              InventoryService.requestAdjustment (STOCK_ADJUSTMENT),
+'              AdminUserService.requestCreditAdjustment (CREDIT_ADJUSTMENT),
+'              ApprovalService.approve/reject, CreditService.adjust
+' NOTE: there is no ApprovalService.request(); every requesting service
+'       saves its own ApprovalRequest row (payload snapshot + justification).
+' ===========================================================================
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 14
+skinparam dpi 200
+skinparam shadowing false
+skinparam maxMessageSize 70
+skinparam sequenceMessageAlignment left
+skinparam wrapWidth 200
+skinparam sequence {
+  ArrowColor #33506B
+  ArrowThickness 1.1
+  LifeLineBorderColor #9FB3C6
+  LifeLineBackgroundColor #E4ECF3
+  GroupBorderColor #6E8CA6
+  GroupHeaderFontColor #1B2A3A
+  ParticipantBorderColor #4A6E8F
+  ParticipantBackgroundColor #EEF3F8
+  ParticipantFontColor #1B2A3A
+  ActorBorderColor #4A6E8F
+  ActorBackgroundColor #EEF3F8
+  ActorFontColor #1B2A3A
+  NoteBorderColor #8FA6B8
+  NoteBackgroundColor #F6F9FC
+  SequenceGroupBodyBackgroundColor transparent
+  SequenceGroupBackgroundColor #F8FAFC
+  SequenceGroupHeaderFontSize 13
+}
+hide footbox
+autonumber
+
+actor "Requester\n(STAFF)" as RQ
+actor "Manager /\nADMIN" as MG
+participant "Admin forms\n+ api.ts" as UI <<UI>>
+participant "ProductAdmin /\nInventory /\nAdminUser" as SVC <<Domain>>
+participant "ApprovalRequest\nRepository" as AR <<Data>>
+participant "ApprovalService" as AS <<Domain>>
+participant "CreditService" as CS <<Domain>>
+
+RQ -> UI : price / stock /\ncredit request
+note right of UI : STAFF: price, stock.\nMANAGER: credit, refund
+UI -> SVC : PUT/POST\n/admin/...
+activate SVC
+SVC -> SVC : price change by STAFF
+SVC -> AR : save(PENDING) + payload\n+ justification; not applied
+SVC --> UI : 200 saved
+deactivate SVC
+MG -> UI : review queue
+UI -> AS : request() GET /admin/approvals
+AS --> UI : List<ApprovalResponse>
+MG -> UI : decide
+UI -> AS : request() POST .../{id}/approve
+activate AS
+AS -> AR : findById +\nrequirePending
+alt
+  note right of AS : reviewer == requester
+  AS --> UI : 403 Forbidden
+else
+  note right of AS : independent reviewer
+  AS -> AS : APPROVED +\nreviewNote + reviewedAt
+  AS -> SVC : applyAdjustment(), adjustStock
+  AS -> CS : adjust(), MANAGER_ADJUST
+  AS --> UI : 200 APPROVED
+end
+deactivate AS
+== manager rejects ==
+MG -> UI : reject
+UI -> AS : request() POST .../{id}/reject
+activate AS
+AS -> AS : REJECTED + note
+AS --> UI : 200 REJECTED
+deactivate AS
+@enduml

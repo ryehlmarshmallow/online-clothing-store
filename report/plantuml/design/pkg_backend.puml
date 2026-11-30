@@ -1,0 +1,85 @@
+@startuml pkg_backend
+' Backend package diagram -- derived from backend/src/main/java/com/store/clothing
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam nodesep 18
+skinparam ranksep 30
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 10
+skinparam rectangleBorderColor #334155
+skinparam rectangleBackgroundColor #F1F5F9
+skinparam rectangleFontColor #1E293B
+
+rectangle "controller.storefront\n(session customer\nREST)" as cs #E8EEF7
+rectangle "controller.admin\n(role-guarded\nback office)" as ca #E8EEF7
+rectangle "controller.webhook\n(gateway\ncallbacks)" as cw #E8EEF7
+rectangle "common\n(ApiError, exceptions)" as com #EEF2F7
+rectangle "dto.request\n(inbound payload\nrecords)" as dtreq
+rectangle "dto.response\n(outbound view\nrecords)" as dtres
+rectangle "config\n(@Configuration\nProperties)" as cfg #EEF2F7
+rectangle "security\n(JWT cookie +\nrate-limit filters)" as sec #EEF2F7
+rectangle "scheduler\n(@Scheduled\njobs)" as sch #EEF2F7
+rectangle "service\n(transactional\nbusiness rules)" as svc #DCE6F2
+rectangle "repository\n(Spring Data\nJPA ports)" as repo #DCE6F2
+rectangle "adapter.ai" as adai #E7F0E8
+rectangle "adapter.payment" as adpay #E7F0E8
+rectangle "adapter.storage" as adst #E7F0E8
+rectangle "adapter.otp" as adotp #E7F0E8
+rectangle "adapter.delivery" as addel #E7F0E8
+rectangle "domain.entity\n(JPA aggregates)" as ent
+rectangle "domain.enums\n(STRING vocabularies)" as en
+
+' ---- layout: four dependency bands (inbound -> contracts -> service -> data)
+cs -[hidden]right- ca
+ca -[hidden]right- cw
+cw -[hidden]right- sch
+sch -[hidden]right- cfg
+
+dtreq -[hidden]right- com
+com -[hidden]right- svc
+svc -[hidden]right- dtres
+dtres -[hidden]right- sec
+
+repo -[hidden]right- ent
+ent -[hidden]right- en
+en -[hidden]right- adai
+adai -[hidden]right- adpay
+
+adst -[hidden]right- adotp
+adotp -[hidden]right- addel
+
+cw -[hidden]down- sec
+adai -[hidden]down- adst
+' ---- allowed dependencies ----------------------------------------------------
+cs --> dtreq : validates
+ca --> dtreq : validates
+cw --> dtreq : parses
+cs --> dtres : returns
+ca --> dtres : returns
+cs --> svc : calls
+ca --> svc : calls
+cw --> svc : calls
+cs --> com : ApiError
+ca --> com : ApiError
+cw --> com : ApiError
+svc --> repo : persists
+svc --> ent : mutates
+svc --> en : constants
+svc --> adai : port
+svc --> adpay : port
+svc --> adst : port
+svc --> adotp : port
+svc --> addel : port
+sch --> svc : invokes
+sch --> repo : expires
+sec --> repo : loads user
+cfg --> svc : properties
+cfg --> adai : provider keys
+@enduml

@@ -1,0 +1,114 @@
+Demo media for the virtual try-on demo.
+The twelve catalogue photographs and the try-on portraits below ship with the repository;
+the celebrity sample portraits and _portraits/archive-ai/ stay local and are not
+redistributed. Every image is downloaded from a public source and listed with its SHA-256.
+
+Seeded catalogue (12 products, 3 per category)
+===============================================
+Every file is a 768x1024 JPEG (3:4 portrait) flat-lay, ghost-mannequin or hanger
+studio photograph with no text overlay, watermark or logo overlay.
+
+essential-cotton-tee.jpg
+  product: Mountain Print Cotton T-Shirt (Tops)
+  source: https://huggingface.co/spaces/levihsu/OOTDiffusion/resolve/main/run/examples/garment/050181_1.jpg
+  format: 768x1024 JPEG, 93810 bytes
+  sha256: 923a11eaa89ef07348acb29add1eddd4f0e49184d912a590403e36150d35d54f
+
+linen-long-sleeve-shirt.jpg
+  product: Gingham Cotton Shirt (Tops)
+  source: https://huggingface.co/spaces/yisol/IDM-VTON/resolve/main/example/cloth/09176_00.jpg
+  format: 768x1024 JPEG, 266245 bytes
+  sha256: a4ab162e91ca202daab28f6c98f162fa595f6eae2a0d30f503f93608b2726bca
+
+butter-boxy-tee.jpg
+  product: Butter Boxy Cotton T-Shirt (Tops)
+  source: https://www.pexels.com/photo/a-brown-shirt-hanging-on-a-clothesline-11671275/
+  format: 768x1024 JPEG, 55735 bytes
+  sha256: 701363cff6b1a469f1d3d9a762424295719d38ac2eef2e5ffd9d368f48f13fd7
+
+straight-fit-denim-jeans.jpg
+  product: Distressed Straight-Leg Jeans (Bottoms)
+  source: https://huggingface.co/spaces/levihsu/OOTDiffusion/resolve/main/run/examples/garment/051827_1.jpg
+  format: 768x1024 JPEG, 154376 bytes
+  sha256: fa041f77fcbc1612307c6c88184cf73b914f5e2ee8812f48982da9bf38ba6d1c
+
+tailored-wool-trousers.jpg
+  product: Relaxed Twill Chinos (Bottoms)
+  source: https://huggingface.co/spaces/levihsu/OOTDiffusion/resolve/main/run/examples/garment/051988_1.jpg
+  format: 768x1024 JPEG, 52918 bytes
+  sha256: 821d2cd490fb8f55da99d47254e91912e799b2163c45219222083ff044e48234
+
+ruched-wide-leg-trousers.jpg
+  product: Ruched-Waist Wide-Leg Trousers (Bottoms)
+  source: https://www.pexels.com/photo/stylish-red-trousers-on-white-background-39457747/
+  format: 768x1024 JPEG, 75870 bytes
+  sha256: 969b7571494b1455cbe994e48ec437fd0b3b56369e5f16fc52735419dc51818c
+
+belted-trench-coat.jpg
+  product: Belted Trench Coat (Outerwear)
+  source: https://www.pexels.com/photo/brown-button-up-long-sleeve-shirt-hanging-on-black-hanger-5424917/
+  format: 768x1024 JPEG, 150297 bytes
+  sha256: 81910253bc89886a291085c74ebd9b4e201904a422b3131b2598678c490045c0
+
+tailored-blazer.jpg
+  product: Tailored Single-Breasted Blazer (Outerwear)
+  source: https://www.pexels.com/photo/photograph-of-a-jacket-on-a-wooden-hanger-6909817/
+  format: 768x1024 JPEG, 170817 bytes
+  sha256: 0ec266724f8e8024bc8f7ef8e59ecef71f99735dc81ce5ff04993fd22ab7c5bf
+
+grey-wool-coat.jpg
+  product: Grey Wool Overshirt Coat (Outerwear)
+  source: https://www.pexels.com/photo/gray-shirt-hanging-on-a-clothes-hanger-13094233/
+  format: 768x1024 JPEG, 146845 bytes
+  sha256: 75fb5bee460cf981ebf835db72db4ace19c0f2b1d66104eef959eae7ac7af68d
+
+pleated-midi-dress.jpg
+  product: Floral Tiered Midi Dress (Dresses)
+  source: https://huggingface.co/spaces/levihsu/OOTDiffusion/resolve/main/run/examples/garment/052234_1.jpg
+  format: 768x1024 JPEG, 253939 bytes
+  sha256: 03e7d5d003459b68b9ab8344e3ee2bd0a463108b3cd726e426736a8ffa9d1dbd
+
+a-line-shift-dress.jpg
+  product: Houndstooth Shift Dress (Dresses)
+  source: https://huggingface.co/spaces/levihsu/OOTDiffusion/resolve/main/run/examples/garment/053786_1.jpg
+  format: 768x1024 JPEG, 163505 bytes
+  sha256: 05c3108873264ae3d11637c74001e5970d3eba65df19fd1b1b1400c43e5b3be9
+
+tulle-tiered-midi-dress.jpg
+  product: Tulle Tiered Midi Dress (Dresses)
+  source: https://huggingface.co/spaces/levihsu/OOTDiffusion/resolve/main/run/examples/garment/053744_1.jpg
+  format: 768x1024 JPEG, 100334 bytes
+  sha256: 915597118f462355f59b07eb17f5f6a1e2d0a484927b27f1e58beca2a4af93cf
+
+Manual try-on portraits (demo-media/_portraits/)
+================================================
+Four authentic, non-AI DSLR studio portraits of men, cropped to 768x1024 JPEG.
+person-01.jpg ... person-25.jpg are the original VITON-HD test-split women and are
+kept for optional extra demos; VITON-HD contains no male portraits.
+
+person-male-01.jpg
+  source: https://www.pexels.com/photo/portrait-of-a-male-model-in-studio-lighting-31510091/
+  format: 768x1024 JPEG, 68793 bytes
+  sha256: b70a13aa4172967fb7017c1dcc5a29803d7cc9e190b1680feff3145f307911a7
+
+person-male-02.jpg
+  source: https://www.pexels.com/photo/stylish-male-model-in-studio-black-and-white-39915424/
+  format: 768x1024 JPEG, 64182 bytes
+  sha256: 0ac2f6892767a55ee2927257a426c0a23d1cc24bd836bcd4baafea5707670f72
+
+person-male-03.jpg
+  source: https://www.pexels.com/photo/casual-fashion-portrait-of-a-young-man-29727777/
+  format: 768x1024 JPEG, 61007 bytes
+  sha256: 91d214bfd45e7d3e5c55719620ae312fee3b7c695e89a3e309dbeb0b803984b1
+
+person-male-04.jpg
+  source: https://www.pexels.com/photo/portrait-photo-of-smiling-man-with-his-arms-crossed-standing-in-front-of-a-wall-2379004/
+  format: 768x1024 JPEG, 265997 bytes
+  sha256: 0b02b115cb14ace674fd5c791ed4e66bec3f851b342a7263a59d34416910db82
+
+Archive
+=======
+_portraits/archive-ai/person-26-simon.png and person-27-yifeng.png were the two
+CatVTON demo portraits. They were set aside because they do not match the
+photographic benchmark portraits above (see _portraits/CANDIDATES.txt).
+

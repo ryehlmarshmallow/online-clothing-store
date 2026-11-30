@@ -1,0 +1,61 @@
+@startuml flow_backoffice
+' Back-office screen flow -- routes from frontend/src/App.tsx and admin-sidebar.tsx
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam stateBorderColor #334155
+skinparam stateBackgroundColor #F1F5F9
+skinparam stateFontSize 10
+skinparam nodesep 4
+skinparam ranksep 34
+
+state "Dashboard\n/admin\n[MANAGER, ADMIN]" as dash #E8EEF7
+state "Orders\n/admin/orders\n[STAFF+]" as orders #E8EEF7
+state "Order detail drawer\nconfirm / prepare / ship / complete" as odrawer #E8EEF7
+state "Products\n/admin/products\n[STAFF+]" as products #E8EEF7
+state "Product form\ncreate / update" as pform #E8EEF7
+state "Variant matrix editor\nsize x color, stock" as matrix #E8EEF7
+state "Inventory\n/admin/inventory\n[STAFF+]" as inventory #E8EEF7
+state "Stock intake\nINTAKE movement" as intake #E8EEF7
+state "Movement log\nstock movements" as mlog #E8EEF7
+state "Returns\n/admin/returns\n[STAFF+]" as returns #E8EEF7
+state "Inspection dialog\nPASSED / FAILED" as inspect #E8EEF7
+state "Approvals\n/admin/approvals\n[MANAGER, ADMIN]" as approvals #E8EEF7
+state "Promotions\n/admin/promotions\n[STAFF+]" as promos #E8EEF7
+state "VIP tiers\nmin spend, discount" as vip #E8EEF7
+state "Users and roles\n/admin/users\n[ADMIN]" as users #E8EEF7
+state "System settings\n/admin/configs\n[ADMIN]" as configs #E8EEF7
+
+[*] --> dash
+dash --> orders : open queue
+orders --> odrawer : select order
+odrawer --> orders : status updated
+dash --> products : catalog admin
+products --> pform : new / edit
+pform --> matrix : save variants
+matrix --> products : saved
+dash --> inventory : stock
+inventory --> intake : receive stock
+intake --> mlog : movement recorded
+inventory --> mlog : view log
+dash --> returns : after-sales
+returns --> inspect : inspect item
+inspect --> approvals : "refund or stock adjust"
+inspect --> returns : exchange finalised
+dash --> approvals : decision queue
+approvals --> returns : refund applied
+approvals --> products : price change applied
+dash --> promos : campaigns
+promos --> approvals : "activation needs approval"
+promos --> vip : tiers
+dash --> users : governance
+dash --> configs : governance
+
+@enduml

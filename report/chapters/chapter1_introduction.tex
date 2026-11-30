@@ -1,0 +1,36 @@
+% ============================================================
+% CHAPTER 1: INTRODUCTION
+% ============================================================
+\section{Introduction}
+
+\subsection{Problem Definition}
+
+Buying clothes online trades a short trip to a physical store for a different kind of cost: the customer cannot touch the fabric, cannot see how a garment falls on their own body, and has to reason about size from a chart that is often incomplete. For a busy working adult the trade is frequently not worth it. A garment that does not fit has to be returned or exchanged, which costs another trip to a courier office and several days of waiting. The result is a recognisable pattern in fashion e-commerce: high browse interest, but hesitation at the point of purchase and a return rate that erodes margin.
+
+From the retailer's side the same uncertainty has an operational cost. A small independent store must keep size and colour inventory consistent across a storefront, a warehouse and a back office; it must not oversell a variant when several customers check out at the same time; and it must keep an auditable record of every movement of stock, money and store credit. These are ordinary retail requirements, but they are exactly the requirements that ad-hoc tooling (spreadsheets, chat messages, manual bank-transfer reconciliation) handles badly.
+
+The project therefore addresses three concrete problems.
+
+\begin{itemize}
+    \item \textbf{Purchase uncertainty for the customer.} The customer needs a low-effort way to judge how a garment is likely to look before committing, without surrendering personal photos to an unknown service or paying for a feature that may not work.
+    \item \textbf{Inventory and order consistency for the store.} Variant-level stock must be reserved atomically at checkout, held for a bounded fulfilment window, and released automatically when the window expires, so that a slow confirmation never silently oversells a size.
+    \item \textbf{Sustainable operating cost for virtual try-on.} Every AI-generated image has a real inference cost. The feature is only viable if the store can meter it, charge for it predictably, and guarantee that a provider failure never consumes customer money.
+\end{itemize}
+
+The target segment (time-constrained working adults who already shop online) and its willingness to pay for virtual try-on are treated as hypotheses rather than established facts. Section~\ref{sec:survey-basis} defines the evidence plan: a short target-user survey in the first iteration, followed by a controlled pilot. Assumptions that the evidence contradicts will be revised rather than defended.
+
+\subsection{Proposed Solution}
+
+The proposed system is a two-surface web application for a single independent clothing store: a mobile-first customer storefront and a desktop back-office portal, backed by one transactional REST API and one PostgreSQL database. Virtual try-on is an optional, metered capability layered on top of a storefront that remains fully usable without it.
+
+\begin{enumerate}
+    \item \textbf{Mobile-first storefront.} Customers browse, search and filter the catalogue, inspect size and colour variants with live availability, maintain a cart, check out as a guest or as a registered customer, and track an order either from their account or with an order code and phone number.
+    \item \textbf{Virtual try-on with explicit consent.} A registered customer with a verified phone number grants informed consent, uploads one portrait photo, selects one garment, and receives an AI-generated visualisation. The photo is private, short-lived and never used for model training; the customer can delete it on demand.
+    \item \textbf{Prepaid credits and an auditable ledger.} Every verified account receives three free successful try-ons. Further generations are paid for with prepaid credit packs or a 30-day plan, recorded in an append-only credit ledger so that balance, consumption, expiry, reversal and manual adjustment can all be reconstructed.
+    \item \textbf{Back-office operations.} Staff receive stock, process the fulfilment queue, record shipments and inspect returned items; managers approve refunds, price changes, stock adjustments, promotion activation and manual credit corrections; administrators manage users, roles and operational parameters.
+    \item \textbf{Replaceable external providers.} The payment gateway, AI try-on provider, object storage, SMS OTP sender and delivery carrier are each hidden behind an adapter interface. Development and automated tests run against deterministic mock providers, while the pilot can switch to a real provider through configuration alone.
+\end{enumerate}
+
+\textbf{Scope of the first release.} One store, one warehouse and one inventory pool. One garment per try-on generation, one online payment gateway, two prepaid credit packs, one monthly plan, storewide percentage promotions and account-based VIP tiers. Marketplace features, multi-branch stock transfer, model training, coupon engines, an annual subscription and a physical point of sale are explicitly out of scope. \textbf{Architecture.} A Spring Boot REST API (Java 25, Spring Boot~4.1, Spring Data JPA/Hibernate~7, PostgreSQL~18, S3-compatible object storage) consumed by a React single-page application (React~19, Vite~8, TypeScript, Tailwind CSS~4, shadcn/ui), packaged as a two-folder monorepo and deployed with Docker Compose. Chapter~\ref{ch:design} documents the implemented architecture, class model, database schema and user interface in detail.
+
+The remainder of this report follows the standard analysis and design sequence: Chapter~\ref{ch:planning} records the planning basis (requirements, feasibility, work breakdown, staffing and risks); Chapter~\ref{ch:analysis} models the system behaviour as actors, use cases, detailed use-case specifications, activity diagrams and sequence diagrams; Chapter~\ref{ch:design} presents the architecture, package design, class specifications, data storage design and user interface design; Chapter~\ref{ch:conclusion} concludes and lists future work.

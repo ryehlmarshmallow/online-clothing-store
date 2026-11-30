@@ -1,0 +1,197 @@
+% ============================================================
+% CHAPTER 4.4: USER INTERFACE DESIGN
+% ============================================================
+\subsection{User Interface Design}
+\label{sec:ui-design}
+
+\subsubsection{Design Principles and Design System}
+
+The interface has two surfaces with different jobs, and the design treats them differently. The storefront is a mobile-first retail surface: large imagery, few decisions per screen, a persistent bag, and a checkout that a guest can finish without creating an account. The back office is a desktop operational surface: dense tables, filters, slide-over detail drawers, explicit status actions, and role-filtered navigation. Both surfaces share one component vocabulary so that a status badge or a price reads the same way wherever it appears.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Interface design system and conventions} \label{tab:ui-system}
+\begin{tabularx}{\textwidth}{L{3.5cm}Y}
+\toprule
+\headrow{Aspect} & \headrow{Design decision} \\
+\midrule
+Layout & Storefront content is capped at 82\,rem with a 1\,rem gutter (2\,rem from the medium breakpoint); the back office is capped at 1420\,px with a collapsible sidebar. Mobile-first breakpoints at 640, 1024 and 1280\,px; the storefront navigation switches at 1024\,px. \\
+\addlinespace
+Colour & Neutral zinc surfaces on an off-white \texttt{\#fafaf9} shell, hairline \code{zinc-200} borders, near-black primary actions, and semantic accents only for state: emerald for success and positive credit, amber for pending and low stock, red for destructive and error, sky for informational notes. \\
+\addlinespace
+Typography & A single sans stack (Inter first, with Segoe UI, Helvetica Neue and Arial fallbacks; the demo build does not ship a webfont, so the fallback renders). Micro-labels use 9--11\,px uppercase with wide tracking; body copy is 14\,px; page titles are 24--30\,px with tight tracking. Every price, stock count, latency and quantity uses tabular figures. \\
+\addlinespace
+Spacing and shape & A 4\,px spacing rhythm, \code{rounded-md} controls, \code{rounded-lg} cards, pill badges, and border-only cards with sparse shadows. Elevation is reserved for overlays: dialog, sheet and toast. \\
+\addlinespace
+Components & A local primitive layer in the shadcn/ui idiom (class-variance-authority variants, a \code{cn()} merge helper, copy-in components, React portals for overlays) rather than a generated Radix dependency. Shared components wrap the primitives with domain meaning: status badge, price display, product image, quantity stepper, pagination, empty/error/loading states. \\
+\addlinespace
+Iconography & Lucide icons at 16--20\,px only. No emoji anywhere in the interface, the empty states or the seed data. \\
+\addlinespace
+Interaction & 160--220\,ms overlay and drawer transitions, skeleton loading for tables and grids, toasts for mutation outcomes, confirmation dialogs for destructive actions, and inline validation messages under form fields. \\
+\addlinespace
+Accessibility & Semantic landmarks and headings, a visible focus ring on every interactive element, labels bound to inputs, \code{aria-label} on icon-only controls, \code{role="status"} on toasts, \code{role="alert"} on error panels, Escape to close overlays and scroll locking behind them. Dialogs do not yet trap focus, and no formal WCAG audit has been run; both are recorded as future work. \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+\subsubsection{Customer Mobile Storefront}
+
+The storefront was designed at a 390\,px viewport and captured at that width with a device scale factor of two, which is the same rendering a modern phone produces. Table~\ref{tab:storefront-screens} specifies each screen, and Figures~\ref{fig:ui-m01}--\ref{fig:ui-m12} show the running application with seeded catalogue data and a scripted customer session.
+
+\footnotesize
+\begin{xltabular}{\textwidth}{L{2.45cm} L{2.0cm} L{4.2cm} L{2.7cm} L{3.0cm}}
+\caption{Storefront interface specification (mobile, 390\,px)}
+\label{tab:storefront-screens}\\
+\toprule
+\headrow{Screen} & \headrow{Route} & \headrow{Purpose and primary controls} & \headrow{States} & \headrow{API} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Screen} & \headrow{Route} & \headrow{Purpose and primary controls} & \headrow{States} & \headrow{API} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Catalogue & \code{/} & Hero, then a two-column product grid with category/size/colour/price filters (collapsible on mobile), sort, search and pagination & Skeleton, empty with clear-filters, error with retry & \codeb{GET /products} \\
+Product detail & \apipath{/products/:slug} & Garment imagery, colour swatches, size grid with unavailable sizes struck through, quantity stepper, add-to-bag, size guide, try-on entry, related pieces & Loading, not-found, sold-out size & \codeb{GET /products/\{slug\}}, related list \\
+Cart & \apipath{/cart} & Line items with quantity steppers and remove, subtotal, complimentary standard delivery and discount lines, checkout action & Empty, populated & none (client state) \\
+Cart drawer & overlay & The same cart as a right-hand sheet, with a compact subtotal and two actions & Empty, populated & none \\
+Checkout & \apipath{/checkout} & Recipient name, phone and address, promotion code, payment method (COD, bank transfer, VNPay), order summary, place-order action & Empty cart, validation errors, submitting & \codeb{POST /orders/checkout} \\
+Login & \apipath{/login} & E-mail and password, password visibility toggle, safe post-sign-in return target, role-based landing & Error, submitting & \codeb{POST /auth/login} \\
+Phone OTP & dialog & Six-digit code entry with resend, expiry feedback and a clear verification result & Idle, sent, invalid, locked & \apipath{/auth/otp/send}, \codeb{/auth/otp/verify} \\
+Try-on consent & dialog step & Policy version, purpose, retention summary, disclaimer checkbox and accept action & Not signed in, unverified phone, no consent, consented & \codeb{GET/POST /privacy/consent} \\
+Try-on upload and result & dialog step & Portrait upload (JPEG/PNG/WebP, 8\,MB), processing state with the 90-second note, result image with provider, latency, cost and the zero-charge failure message & Empty, processing, success, failure, timeout, no credit & \codeb{POST /tryon/generate} \\
+Credit shop & \apipath{/credits} & Three offer cards with price per credit, balance, recent ledger and purchase dialog & Loading, error, signed out, populated & \codeb{GET /credits/offers}, \codeb{GET /credits/balance}, \codeb{POST /credits/purchase} \\
+Order tracking & \apipath{/track} & Order code and phone form, five-step progress rail, masked recipient data, carrier and tracking, item list & Empty, not matched, loading & \codeb{GET /orders/track} \\
+Account & \apipath{/account} & Tabs for profile, orders, try-on history and privacy; cancel, return, delete and withdraw actions & Per-tab loading, empty, error & \codeb{/orders/my}, \codeb{/tryon/history}, \codeb{/privacy/consent} \\
+\end{xltabular}
+\normalsize
+
+\reportfigure[0.56\linewidth]{figures/ui/m01-catalog.png}{Storefront catalogue on a 390\,px viewport: all twelve seeded pieces photographed from the real \code{demo-media} catalogue, with filters and the trust strip}{fig:ui-m01}
+
+\reportfigure[0.56\linewidth]{figures/ui/m02-product-detail.png}{Product detail with colour and size selection, live availability and the mobile action bar}{fig:ui-m02}
+
+\reportfigure[0.56\linewidth]{figures/ui/m03-cart.png}{Cart with multiple line items, quantity steppers and the order summary}{fig:ui-m03}
+
+\reportfigure[0.56\linewidth]{figures/ui/m04-checkout.png}{Checkout with a filled recipient form, promotion code and payment-method selection}{fig:ui-m04}
+
+
+\reportfigure[0.56\linewidth]{figures/ui/m05-login.png}{Sign-in screen; development-only credential shortcuts are hidden in captured and production builds}{fig:ui-m05}
+
+\reportfigure[0.56\linewidth]{figures/ui/m06-otp.png}{Phone verification dialog during registration; the mock-provider code panel is suppressed in captures}{fig:ui-m06}
+
+\reportfigure[0.56\linewidth]{figures/ui/m07-tryon-consent.png}{Virtual try-on consent step: policy version, purpose, retention and disclaimer}{fig:ui-m07}
+
+\reportfigure[0.56\linewidth]{figures/ui/m08-tryon-result.png}{Completed try-on generated by the local \code{sd-cpp} stack from a photographic portrait, with provider, latency and the configured 390\,VND per-generation cost estimate}{fig:ui-m08}
+
+% Local thumbnail helper: keeps the chapter buildable while screenshots are recaptured.
+\newcommand{\uithumb}[1]{%
+  \IfFileExists{#1}{\includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{#1}}%
+  {\fbox{\parbox[c][3.2cm][c]{0.92\linewidth}{\centering\footnotesize\bfseries [Missing render]}}}%
+}
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.32\linewidth}
+  \centering
+  \uithumb{figures/ui/m09-credit-shop.png}\\
+  {\footnotesize (a) Balance and offer grid}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+  \centering
+  \uithumb{figures/ui/m09b-credit-offers.png}\\
+  {\footnotesize (b) All three credit offers}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.32\linewidth}
+  \centering
+  \uithumb{figures/ui/m09c-credit-ledger.png}\\
+  {\footnotesize (c) Recent credit ledger}
+\end{minipage}
+\caption{Credit shop: current balance, all three credit offers and the recent credit ledger}
+\label{fig:ui-m09}
+\end{figure}
+\clearpage
+
+\reportfigure[0.56\linewidth]{figures/ui/m10-order-tracking.png}{Public order tracking with the progress rail and masked recipient data}{fig:ui-m10}
+
+\reportfigure[0.56\linewidth]{figures/ui/m11-account-orders.png}{Account order history with cancel, return and tracking actions}{fig:ui-m11}
+
+\reportfigure[0.56\linewidth]{figures/ui/m12-mock-payment.png}{Sandbox payment page from the mock provider showing the transaction reference, the idempotency key, the bank-transfer instructions and the \emph{Simulate payment success} and \emph{Send duplicate callback} actions}{fig:ui-m12}
+
+The storefront flow is designed around a single rule: the customer should never be forced to create an account to buy. The bag is device-local, checkout accepts a guest, and only the try-on, credit balance, order history and consent panels require a session. When a session is missing, the interface explains the specific reason rather than showing a generic error: the try-on dialog, for example, distinguishes ``sign in'' from ``verify your phone'' from ``no credits left'', and each state links to the screen that resolves it.
+
+\subsubsection{Back-Office Desktop Portal}
+
+The back office was designed for a 1440\,px desktop and captured at a device scale factor of two. Its navigation is role-filtered: staff see orders, products, inventory, returns and promotions; managers additionally see the dashboard and the approval queue; administrators additionally see users and configuration. Table~\ref{tab:backoffice-screens} specifies each screen, and Figures~\ref{fig:ui-d01}--\ref{fig:ui-d12} show the running portal in populated states.
+
+\footnotesize
+\begin{xltabular}{\textwidth}{L{2.6cm} L{2.25cm} L{4.45cm} L{2.6cm} L{2.4cm}}
+\caption{Back-office interface specification (desktop, 1440\,px)}
+\label{tab:backoffice-screens}\\
+\toprule
+\headrow{Screen} & \headrow{Route} & \headrow{Purpose and primary controls} & \headrow{States} & \headrow{Roles} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Screen} & \headrow{Route} & \headrow{Purpose and primary controls} & \headrow{States} & \headrow{Roles} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Dashboard & \apipath{/admin} & Nine KPI cards, AI cost alert at the 40\% threshold, daily revenue chart, top products, CSV export and a 7/30/90-day selector & Loading, error, empty window & Manager, admin \\
+Products & \apipath{/admin/products} & Search, status filter, paged table with thumbnail, price, availability and status; create and edit dialog with the variant matrix & Loading, empty, error, saving & Staff+ \\
+Stock intake & \apipath{/admin/inventory} & Product and variant selection, SKU lookup, quantity, batch reference, note; embedded movement log with paging & Loading, error, no products, saved & Staff+ \\
+Fulfilment & \apipath{/admin/orders} & Status filter and search; paged queue with per-row next action, cancel and a detail drawer & Loading, empty, error, mutating & Staff+ \\
+Order detail & drawer & Customer, payment, items, reservation banner and a status-dependent action bar including the inline ship form & Loading, error, ship validation & Staff+ \\
+Returns & \apipath{/admin/returns} & Open/all tabs, case table, and an inspection dialog with pass/fail, note, replacement variant or refund amount & Loading, empty, error, inspected & Staff+ \\
+Approvals & \apipath{/admin/approvals} & Pending/approved/rejected tabs, request cards with justification and JSON payload, approve or reject dialog & Loading, empty, error, decided & Manager, admin \\
+Promotions and VIP & \apipath{/admin/promotions} & Promotion table and creation dialog with window validation; four editable VIP tier cards with monotonic-threshold validation & Loading, error, dirty, saved & Staff+ (tiers: manager) \\
+Users and roles & \apipath{/admin/users} & Account table with verification and VIP columns, role selector with confirmation, credit adjustment dialog & Loading, empty, error, role change & Admin \\
+Configuration & \apipath{/admin/configs} & Grouped operational settings (hours and holds, AI guardrails, returns) with per-key validation, dirty counter, save and reset & Loading, error, invalid, saved & Admin \\
+\end{xltabular}
+\normalsize
+
+\reportfigure[\linewidth]{figures/ui/d01-admin-products.png}{Back-office product catalogue listing all twelve seeded pieces with real photography, search, status filter and availability badges}{fig:ui-d01}
+
+\reportfigure[\linewidth]{figures/ui/d02-admin-product-form.png}{Product editor with the variant matrix, including SKU, size, colour and price override rows}{fig:ui-d02}
+
+\reportfigure[\linewidth]{figures/ui/d03-stock-intake.png}{Stock intake with the selected variant panel and the batch reference}{fig:ui-d03}
+
+\reportfigure[\linewidth]{figures/ui/d03b-stock-movements.png}{Audited stock movement log showing intake, reservation and fulfilment rows}{fig:ui-d03b}
+
+\reportfigure[\linewidth]{figures/ui/d04-fulfillment-queue.png}{Fulfilment queue with payment and status badges and per-status actions}{fig:ui-d04}
+
+\reportfigure[\linewidth]{figures/ui/d05-order-detail.png}{Order detail drawer with items, reservation deadline and the inline shipping form for the carrier and tracking number}{fig:ui-d05}
+
+\reportfigure[\linewidth]{figures/ui/d06-return-inspection.png}{Return inspection queue with an open case and the inspection dialog}{fig:ui-d06}
+
+\reportfigure[\linewidth]{figures/ui/d07-approvals.png}{Manager approval queue with pending requests and their payload snapshots}{fig:ui-d07}
+
+\reportfigure[\linewidth]{figures/ui/d08-promotions-vip.png}{Promotions and VIP tier configuration}{fig:ui-d08}
+
+
+\reportfigure[\linewidth]{figures/ui/d09-analytics.png}{Analytics dashboard with the Credit Revenue KPI and the 40\% credit-revenue guardrail card alongside the other KPI cards and the daily revenue chart}{fig:ui-d09}
+
+
+\reportfigure[\linewidth]{figures/ui/d10-users-roles.png}{User and role administration with verification badges and role selectors}{fig:ui-d10}
+
+\reportfigure[\linewidth]{figures/ui/d11-system-config.png}{Operational configuration grouped by concern, with validation and a dirty counter}{fig:ui-d11}
+
+\reportfigure[\linewidth]{figures/ui/d12-admin-sidebar.png}{Role-filtered back-office navigation in the desktop shell}{fig:ui-d12}
+
+Three interface decisions in the back office are worth calling out because they encode policy. First, the queue never hides the consequence of an action: the cancel dialog states that a paid order will create a refund approval, and the approval card shows the exact JSON payload that will be applied. Second, a control the role cannot use is disabled with an explanation rather than removed silently, so a staff member can see that a tier is read-only for them. Third, the interface does not offer a stock-adjustment form: the adjustment API exists and the movement log states that corrections require a manager-approved adjustment, but the form itself is not implemented, and the interface does not pretend otherwise. The stock-adjustment request visible in Figure~\ref{fig:ui-d07} was therefore submitted through the API for demonstration, which is exactly the gap recorded in Chapter~\ref{ch:conclusion}. The same is true of product media, which is entered as a storage key rather than uploaded through the browser.
+
+\subsubsection{Screen Flows}
+
+Figures~\ref{fig:flow_storefront} and~\ref{fig:flow_backoffice} summarise the navigation graphs of the two surfaces. They are the interface counterpart of the use-case and sequence models: the storefront flow shows where a session becomes mandatory, and the back-office flow shows where an approval request leaves one screen and is decided on another.
+
+\reportfigure[0.94\linewidth]{figures/design/flow_storefront.png}{Customer storefront screen flow with the guest, authenticated and try-on boundaries}{fig:flow_storefront}
+
+\reportfigure[\linewidth]{figures/design/flow_backoffice.png}{Back-office screen flow with role requirements and the approval hand-off}{fig:flow_backoffice}
+
+\subsubsection{Responsive Behaviour and Accessibility Notes}
+
+The storefront is genuinely mobile-first rather than a desktop layout that shrinks. The product grid is two columns on a phone and four on a wide desktop; product detail replaces the sticky side column with a fixed bottom action bar below the small breakpoint; filters collapse into a toggle; and the account tabs scroll horizontally. The back office assumes a desktop but degrades: below 1024\,px the sidebar becomes a sheet, tables scroll horizontally inside a bounded wrapper instead of breaking the layout, and dialogs become full-height sheets on small screens.
+
+Accessibility is partially addressed and honestly incomplete. Inputs are labelled, icon-only buttons carry \code{aria-label}, toasts announce with \code{role="status"}, error panels use \code{role="alert"}, overlays close on Escape and lock background scrolling, and a global focus ring is defined. What is missing is a focus trap in dialogs, reduced-motion handling for the overlay animations, and a formal audit against WCAG~2.2~AA. These are listed in Chapter~\ref{ch:conclusion} rather than claimed here.

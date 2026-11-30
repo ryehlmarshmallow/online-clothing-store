@@ -1,0 +1,67 @@
+@startuml flow_storefront
+' Storefront screen flow -- routes from frontend/src/App.tsx
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam stateBorderColor #334155
+skinparam stateBackgroundColor #F1F5F9
+skinparam stateFontSize 12
+skinparam nodesep 14
+skinparam ranksep 30
+
+state "Catalog  /\n(filters, search)" as catalog #E8EEF7
+state "Product detail\n/products/:slug" as detail #E8EEF7
+state "Cart drawer / Cart\n/cart" as cart #E8EEF7
+state "Checkout\n/checkout\nguest or customer" as checkout #E8EEF7
+state "Order confirmation\n/orders/confirmation/:orderCode" as confirm #E7F0E8
+state "Payment page\n/payment/mock/:txnId" as paypage #E7F0E8
+state "Payment result\n/payment/result" as payresult #E7F0E8
+state "Order tracking\n/track (code + phone)" as track #E7F0E8
+state "Login  /login" as login #EEF2F7
+state "Register  /register" as register #EEF2F7
+state "Phone OTP\n(auth/otp/verify)" as otp #EEF2F7
+state "Account  /account\nprofile | orders | try-on | privacy" as account #EEF2F7
+state "Credit shop  /credits\n(offers, balance)" as credits #EEF2F7
+state "Try-on: consent\n(privacy policy v1.0)" as tconsent #FDF2F2
+state "Try-on: upload photo\n+ garment" as tupload #FDF2F2
+state "Try-on: processing\n(PROCESSING)" as tprocess #FDF2F2
+state "Try-on: result\n(SUCCEEDED / FAILED)" as tresult #FDF2F2
+
+[*] --> catalog
+catalog --> detail : select product
+detail --> cart : add variant
+cart --> detail : continue shopping
+cart --> checkout : checkout
+detail --> tconsent : "open try-on [customer]"
+tconsent --> tupload : accept disclaimer
+tupload --> tprocess : POST /tryon/generate
+tprocess --> tresult : 1 credit consumed
+tprocess --> tconsent : failure / retry
+tresult --> detail : close
+checkout --> confirm : "COD | bank transfer"
+checkout --> paypage : "VNPAY | mock"
+paypage --> payresult : gateway return URL
+payresult --> track : "paid -> order confirmed"
+confirm --> track : track order
+catalog --> login : "sign in (?redirect=…)"
+login --> account : "no safe target"
+login --> detail : "safe ?redirect= return"
+login --> cart : "safe ?redirect= return"
+catalog --> register : "create account (?redirect=…)"
+register --> otp : "verify phone (redirect kept)"
+otp --> account : "no safe target"
+otp --> detail : "safe ?redirect= return"
+account --> catalog : shop again
+account --> credits : buy credits
+credits --> paypage : purchase pack
+payresult --> credits : "credits granted"
+detail --> login : "try-on needs account\n(?redirect=…&tryon=1)"
+
+@enduml

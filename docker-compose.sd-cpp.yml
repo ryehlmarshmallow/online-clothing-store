@@ -1,0 +1,31 @@
+# Opt-in local stable-diffusion.cpp (sd-server) virtual try-on demo.
+#
+# Default mode stays exactly as before (mock adapter + generated placeholder art):
+#   docker compose up --build
+#
+# Local GPU demo mode (sd-server listening on 0.0.0.0:1234 on the host):
+#   docker compose -f docker-compose.yml -f docker-compose.sd-cpp.yml up --build
+#
+# sd-server also validates the Host header, so it must allow the Docker bridge origin:
+#   ./build/bin/sd-server --listen-ip 0.0.0.0 --listen-port 1234 \
+#     --api-key sd-tryon-local-key --cors-origins http://host.docker.internal:1234 ...
+#
+# The host folder ./demo-media is mounted read-only and used only during seeding.
+services:
+  backend:
+    environment:
+      AI_PROVIDER: sd-cpp
+      AI_ENDPOINT: ${AI_ENDPOINT:-http://host.docker.internal:1234}
+      AI_API_KEY: ${AI_API_KEY:-sd-tryon-local-key}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-90}
+      # Local GPU runs have no per-image bill; 0 keeps the >40% AI-cost alert quiet.
+      # The report capture passes AI_ESTIMATED_COST_VND=390 to show realistic unit economics.
+      AI_ESTIMATED_COST_VND: ${AI_ESTIMATED_COST_VND:-0}
+      # 768x1024 is the default. A slower host can pass AI_SD_CPP_SIZE=512x768 to keep
+      # a real inference inside the 90 s provider deadline.
+      AI_SD_CPP_SIZE: ${AI_SD_CPP_SIZE:-768x1024}
+      DEMO_MEDIA_DIR: /app/demo-media
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./demo-media:/app/demo-media:ro

@@ -1,0 +1,179 @@
+@startuml usecase_general
+' ---------------------------------------------------------------------------
+' General use-case diagram - 19 canonical use cases (Table 14), ten actors
+' (Table 13), three subsystems.  Portrait three-band layout.
+'
+' With  left to right direction  the rank axis is horizontal: all nineteen
+' ovals share one rank and are stacked top to bottom inside the three
+' subsystem rectangles, so each association enters a rectangle through its
+' left or right border and none runs across a package title.
+'   left band   : six human/role actors; all five generalisations stay here
+'   centre band : the three subsystem rectangles, stacked vertically
+'   right band  : the four external systems, reached only by dashed <<uses>>
+'
+' BAND ORDER: Storefront (UC-01..UC-07, UC-19) on top, Virtual Try-On
+' (UC-08..UC-10) in the middle, Back-Office (UC-11..UC-18) at the bottom -
+' the order in which chapter 3.2 lists the three subsystems, so the figure
+' reads upwards in use-case number band by band.
+' The rectangles do not stack in declaration order: the band hanging off the
+' highest actor takes the top slot, and the actor column is itself fixed by
+' the generalisation tree.  The tree is therefore authored for the layout it
+' should produce, not in hierarchy order:
+'   Guest                    (owns the Storefront fan, so it rides highest)
+'   User
+'   Registered Customer      (Storefront + Try-On + UC-14, so it sits middle)
+'   Staff
+'   Manager
+'   Administrator
+' so Staff -> Manager -> Administrator is a short adjacent chain and the
+' derive arrow no longer has to curve around a third actor.
+'
+' OVAL ORDER: the ovals of one band cannot be sorted by number from source.
+' All nineteen share one rank, and Graphviz orders the nodes of a rank by
+' crossing minimisation, not by declaration order; the declaration lists below
+' only bias that result, so they are written in the order that renders best
+' rather than in numeric order.  What this build renders, top to bottom:
+'   Storefront    19, 01, 02, 03, 04, 07, 06, 05
+'   Try-On        09, 08, 10
+'   Back-Office   14, 11, 12, 13, 15, 16, 17, 18
+' i.e. each band is in numeric order at its head and tail rather than
+' throughout.  The five exceptions are all crossing-minimiser choices:
+'   * UC-19 opens its band because it is the only oval that also reaches the
+'     Facebook Page, which the engine parks at the top of the right band;
+'   * UC-05 closes its band because User owns it alone and therefore sits
+'     lower than the Guest fan;
+'   * UC-06/UC-07 and UC-08/UC-09 swap because UC-06 and UC-09 share the
+'     Payment Gateway, so the pair is kept adjacent either side of a border;
+'   * UC-14 opens the Back-Office band because it is the only use case also
+'     driven by Registered Customer, whose band lies above.
+' Re-tune these lists whenever the actor tree, a subsystem title or an
+' association changes: the vertical order is coupled to all three.  A fully
+' monotone column needs either a renumbering of the canonical use-case IDs or
+' one rank per oval, and the latter grows the canvas to 3537 px, past the
+' 2400 px legibility budget.
+' ---------------------------------------------------------------------------
+left to right direction
+
+skinparam dpi 200
+skinparam pageMargin 12
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam roundcorner 8
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #FAFCFF
+skinparam packageBorderColor #2C3E50
+skinparam usecaseBackgroundColor #F0F4F8
+skinparam usecaseBorderColor #1A5276
+skinparam usecaseBorderThickness 1.1
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.1
+skinparam ArrowFontSize 9
+skinparam linetype polyline
+' 12 (not 6): at 6 the hollow generalisation head of manager --|> staff
+' overlapped the "Manager" label; 12 lifts the actors' labels clear without
+' changing band/UC order or widening the canvas.
+skinparam nodesep 12
+' 32 (not 42): rank separation is the gap between the actor columns and the
+' oval column, so tightening it pulls the whole left band towards the ovals and
+' trims the canvas without moving a single node between rows.  The layout is
+' stable from 42 down to 28; below that the dashed <<uses>> labels start to
+' collide on the right-hand edge.
+skinparam ranksep 32
+
+' ---- left band: six human / role actors -----------------------------------
+' Declared in reading order; the engine keeps it stable only with the
+' direction hints used on the generalisations below.
+actor "User" as user
+actor "Guest" as guest
+actor "Registered Customer" as cust
+actor "Staff" as staff
+actor "Manager" as manager
+actor "Administrator" as admin
+
+' Role generalisation tree, kept entirely left of the use-case area.  The
+' direction hints are load-bearing: -up- puts an actor one column left of its
+' target, -down- one column further left again, while -right- keeps the Manager
+' in the Staff column, so the two roles stack vertically.  Manager therefore
+' uses -right- rather than -down- (worth ~190 px of canvas width); the
+' Administrator keeps -down- because it has to clear the Manager label, and is
+' the one role still on a column of its own.  The vertical placement of each
+' actor is solved from its use cases, which is what prints Guest / User /
+' Registered Customer above Staff / Manager / Administrator.
+cust -right-|> guest
+cust -up-|> user
+staff -up-|> user
+manager -right-|> staff
+admin -down-|> manager
+
+' ---- centre band: three subsystems, one rank, stacked vertically ----------
+' Storefront first: it carries the lowest numbers, so it must top the column.
+package "Storefront Subsystem" as pkg_store {
+  usecase "UC-01: Browse & Filter" as UC1
+  usecase "UC-02: View Product Details" as UC2
+  usecase "UC-03: Manage Cart" as UC3
+  usecase "UC-04: Register & OTP" as UC4
+  usecase "UC-07: Track Order Status" as UC7
+  usecase "UC-06: Checkout & Order" as UC6
+  usecase "UC-05: Log In & Log Out" as UC5
+  usecase "UC-19: Referral Link" as UC19
+}
+
+package "Virtual Try-On & Billing\nSubsystem" as pkg_ai {
+  usecase "UC-08: Virtual Try-On" as UC8
+  usecase "UC-09: Buy Credits / Plan" as UC9
+  usecase "UC-10: Consent & Images" as UC10
+}
+
+package "Back-Office Subsystem" as pkg_back {
+  usecase "UC-11: Manage Products" as UC11
+  usecase "UC-12: Receive Stock" as UC12
+  usecase "UC-13: Fulfil Order" as UC13
+  usecase "UC-17: Business Reports" as UC17
+  usecase "UC-15: Approve Actions" as UC15
+  usecase "UC-16: VIP & Promotions" as UC16
+  usecase "UC-14: Exchange / Refund" as UC14
+  usecase "UC-18: Users & Config" as UC18
+}
+
+' ---- right band: four external systems ------------------------------------
+actor "Facebook Page" as fb <<External>>
+actor "Payment Gateway" as pay <<External>>
+actor "AI Try-On Service" as ai <<External>>
+actor "Delivery Provider" as del <<External>>
+
+' ---- actor to use case associations ---------------------------------------
+guest --> UC1
+guest --> UC2
+guest --> UC3
+guest --> UC4
+guest --> UC6
+guest --> UC7
+guest --> UC19
+
+user --> UC5
+
+cust --> UC8
+cust --> UC9
+cust --> UC10
+cust --> UC14
+
+staff --> UC11
+staff --> UC12
+staff --> UC13
+staff --> UC14
+
+manager --> UC15
+manager --> UC16
+manager --> UC17
+
+admin --> UC18
+
+' ---- external system associations (dashed <<uses>>) -----------------------
+UC19 ..> fb : <<uses>>
+UC6 ..> pay : <<uses>>
+UC9 ..> pay : <<uses>>
+UC8 ..> ai : <<uses>>
+UC13 ..> del : <<uses>>
+
+@enduml

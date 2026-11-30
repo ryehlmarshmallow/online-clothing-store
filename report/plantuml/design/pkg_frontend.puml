@@ -1,0 +1,71 @@
+@startuml pkg_frontend
+' React package diagram -- derived from frontend/src
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam nodesep 16
+skinparam ranksep 28
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 10
+skinparam rectangleBorderColor #334155
+skinparam rectangleFontColor #1E293B
+skinparam rectangleBackgroundColor #F1F5F9
+
+rectangle "App.tsx\n(lazy routes)" as root #E2E8F0
+rectangle "app\nAuthProvider, CartProvider,\nProtectedRoute, ScrollToTop" as app #EEF2F7
+
+rectangle "features" as feat #DCE6F2 {
+  rectangle "auth\nlogin, register,\nOTP" as fauth
+  rectangle "catalog\ncatalog,\ndetail" as fcat
+  rectangle "cart\ncart page" as fcart
+  rectangle "checkout\ncheckout, pay,\ntracking" as fcheck
+  rectangle "credits\ncredit shop" as fcred
+  rectangle "tryon\ntry-on modal" as ftry
+  rectangle "account\nprofile, orders,\nprivacy" as facct
+  rectangle "admin\ndashboard, products,\norders" as fadmin
+}
+
+rectangle "components" as comp #E7F0E8 {
+  rectangle "ui\nbutton, dialog,\ntable" as ui
+  rectangle "shared\nprice, image,\nbadges" as shared
+  rectangle "layout\nshells, header,\nsidebar" as layout
+}
+
+rectangle "lib\napi (fetch client), brand, demo-mode,\nformat, media, redirect, utils, utm,\nquery-client" as lib #F1F5F9
+
+rectangle "types\nDTO contracts" as types #F1F5F9
+cloud "Spring Boot REST\n/api/v1" as rest #E2E8F0
+
+' ---- layout ---------------------------------------------------------------
+fauth -[hidden]right- fcat
+fcat -[hidden]down- fcart
+fcart -[hidden]right- fcheck
+fcheck -[hidden]down- fcred
+fcred -[hidden]right- ftry
+ftry -[hidden]down- facct
+facct -[hidden]right- fadmin
+
+ui -[hidden]right- shared
+shared -[hidden]right- layout
+
+root -[hidden]down- app
+app -[hidden]down- feat
+feat -[hidden]down- comp
+comp -[hidden]down- lib
+lib -[hidden]down- types
+types -[hidden]right- rest
+
+' ---- dependencies ---------------------------------------------------------
+root --> app : lazy import
+app --> feat : guards
+feat --> comp : compose
+feat --> lib : api.<domain>
+lib --> rest : fetch /api/v1
+lib --> types : DTO contracts
+@enduml

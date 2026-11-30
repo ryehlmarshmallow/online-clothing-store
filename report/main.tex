@@ -1,0 +1,253 @@
+% ============================================================
+% Online Clothing Store System -- System Analysis and Design Report
+% Build:  latexmk -xelatex -outdir=build main.tex
+% ============================================================
+% !TeX program = xelatex
+% !TEX root = main.tex
+\documentclass[12pt,a4paper]{article}
+
+% ============================================================
+% ENCODING AND FONTS
+% ============================================================
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \setmainfont{Liberation Serif}
+  \setsansfont{Liberation Sans}
+  \setmonofont{Liberation Mono}[Scale=0.86]
+\fi
+
+% ============================================================
+% PAGE GEOMETRY AND TEXT
+% ============================================================
+\usepackage[a4paper,top=2.4cm,bottom=2.3cm,left=2.6cm,right=2.4cm,headheight=14pt]{geometry}
+\usepackage[english]{babel}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.14}
+\usepackage{parskip}
+\setlength{\parskip}{0.45em plus 0.12em minus 0.05em}
+
+% ============================================================
+% GRAPHICS, FIGURES AND TABLES
+% ============================================================
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{longtable}
+\usepackage{makecell}
+\usepackage{multirow}
+\usepackage{seqsplit}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc,fit,backgrounds}
+
+% ============================================================
+% MATH, LISTS AND HEADINGS
+% ============================================================
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{ragged2e}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{tt}
+\setcounter{secnumdepth}{3}
+
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\captionsetup[table]{position=top,skip=5pt}
+
+\setlist[itemize]{leftmargin=1.55em,label=\textbullet,itemsep=0.28em,topsep=0.35em,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.75em,label=\arabic*.,itemsep=0.32em,topsep=0.35em,parsep=0pt}
+
+% ============================================================
+% COLOURS AND TABLE APPEARANCE
+% ============================================================
+\definecolor{tableheader}{RGB}{226,232,240}
+\definecolor{tablesubtle}{RGB}{246,248,251}
+\definecolor{accentblue}{RGB}{31,78,121}
+\definecolor{rulegrey}{RGB}{150,160,172}
+
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.16}
+\renewcommand{\theadfont}{\normalsize\bfseries}
+
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{C}[1]{>{\Centering\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+% ============================================================
+% HELPERS
+% ============================================================
+% Inline code that tolerates underscores, braces and slashes.
+\newcommand{\code}[1]{{\ttfamily\detokenize{#1}}}
+% Breakable monospace identifier for narrow table columns: the name may break after
+% any character, so long camelCase class or method names never overflow a column.
+% Underscores must be written as \_ inside \codeb (detokenize is not used here).
+\newcommand{\codeb}[1]{{\ttfamily\seqsplit{#1}}}
+% REST paths break cleanly at slashes.
+\newcommand{\apipath}[1]{\url{#1}}
+% Figure with a graceful placeholder if a render is missing.
+\newcommand{\reportfigure}[4][\linewidth]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{#2}{%
+      \includegraphics[width=#1,height=0.82\textheight,keepaspectratio]{#2}%
+    }{%
+      \fbox{\parbox[c][4.2cm][c]{0.86\linewidth}{\centering\small\bfseries
+        [Missing render: \texttt{\detokenize{#2}}]\\[4pt]
+        \normalfont\footnotesize Regenerate the PlantUML source, then rebuild.}}%
+    }%
+    \caption{#3}%
+    \label{#4}%
+  \end{figure}%
+}
+% Tall interaction diagram: uses the full text height, so vertical detail stays legible.
+\newcommand{\seqfigure}[4][\linewidth]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{#2}{%
+      \includegraphics[width=#1,height=0.86\textheight,keepaspectratio]{#2}%
+    }{%
+      \fbox{\parbox[c][4.2cm][c]{0.86\linewidth}{\centering\small\bfseries
+        [Missing render: \texttt{\detokenize{#2}}]}}%
+    }%
+    \caption{#3}%
+    \label{#4}%
+  \end{figure}%
+}
+% Table header cell: cell-level colour works inside a cell, unlike \rowcolor in a macro.
+\newcommand{\headrow}[1]{\cellcolor{tableheader}\textbf{#1}}
+\newcommand{\tabnote}[1]{\par\vspace{2pt}{\footnotesize\itshape #1\par}}
+
+% ============================================================
+% HEADING FORMAT
+% ============================================================
+\titleformat{\section}{\normalfont\Large\bfseries\color{accentblue}}{Chapter \thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.6em}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.4em}
+\titlespacing*{\subsubsection}{0pt}{0.7em}{0.3em}
+
+% ============================================================
+% RUNNING HEADERS
+% ============================================================
+% Selecting a page style runs its field definitions, and the "plain" style clears every field.
+% The fancy fields are therefore installed through a macro that is re-applied after the front
+% matter switches back to the fancy style.
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\footnotesize\thepage\ / \pageref{LastPage}}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+\newcommand{\fancysetup}{%
+  \fancyhf{}%
+  \fancyhead[L]{\footnotesize\itshape Online Clothing Store System}%
+  \fancyhead[R]{\footnotesize\itshape System Analysis and Design Report}%
+  \fancyfoot[C]{\footnotesize\thepage\ / \pageref{LastPage}}%
+  \renewcommand{\headrulewidth}{0.4pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+\fancysetup
+\pagestyle{fancy}
+
+% ============================================================
+% COVER METADATA
+% ============================================================
+\newcommand{\ReportType}{System Analysis and Design Report}
+\newcommand{\ProjectTitle}{Online Clothing Store System}
+\newcommand{\GroupNumber}{04}
+\newcommand{\CourseID}{175881}
+\newcommand{\Semester}{20261}
+\newcommand{\Instructor}{Dr.\ Nguyen Duc Anh}
+
+% ============================================================
+% DOCUMENT
+% ============================================================
+\begin{document}
+
+% ------------------------------------------------------------
+% TITLE PAGE
+% ------------------------------------------------------------
+\begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+    \vspace*{-0.6cm}
+
+    {\Large\bfseries \MakeUppercase{Hanoi University of Science and Technology}\par}
+    \vspace{0.15cm}
+    {\large School of Information and Communication Technology\par}
+    \vspace{0.35cm}
+    \rule{0.8\textwidth}{1pt}
+
+    \vspace{0.55cm}
+    \includegraphics[width=0.46\textwidth]{logo.jpg}
+
+    \vspace{0.65cm}
+    {\Large\bfseries \ReportType\par}
+    \vspace{0.45cm}
+    {\Huge\bfseries \ProjectTitle\par}
+    \vspace{0.5cm}
+    {\large\itshape Mobile-first storefront with AI virtual try-on, prepaid credits and a role-based back office\par}
+
+    \vfill
+    \begin{tabular}{ll}
+        \textbf{Group:}      & \GroupNumber \\
+        \textbf{Course ID:}  & \CourseID \\
+        \textbf{Semester:}   & \Semester \\
+        \textbf{Instructor:} & \Instructor \\
+    \end{tabular}
+
+    \vfill
+    {\large Hanoi, \today\par}
+\end{titlepage}
+
+% ------------------------------------------------------------
+% FRONT MATTER
+% ------------------------------------------------------------
+\pagenumbering{roman}
+\pagestyle{plain}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+\pagestyle{fancy}
+\fancysetup
+
+% ============================================================
+% CHAPTERS
+% ============================================================
+\input{chapters/chapter1_introduction.tex}
+\clearpage
+
+\input{chapters/chapter2_planning.tex}
+\clearpage
+
+\input{chapters/chapter3_analysis.tex}
+\clearpage
+
+\input{chapters/chapter4_design.tex}
+\clearpage
+
+\input{chapters/chapter5_conclusion.tex}
+\clearpage
+
+\input{chapters/references.tex}
+\clearpage
+
+\input{chapters/appendix_a.tex}
+
+\end{document}

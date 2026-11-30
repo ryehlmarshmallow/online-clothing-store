@@ -1,0 +1,144 @@
+@startuml erd_core
+' Core ERD (identity, catalogue + orders) -- matches domain/entity mappings, PostgreSQL
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam entityBorderColor #334155
+skinparam entityBackgroundColor #F8FAFC
+skinparam entityFontSize 12
+skinparam entityAttributeFontSize 10
+skinparam nodesep 10
+skinparam ranksep 24
+hide empty methods
+hide circle
+
+entity "users" as users {
+  ● id : uuid
+  --
+  email : varchar(190) UQ
+  phone : varchar(20) UQ
+  phone_verified : boolean
+  password_hash : varchar(100)
+  full_name : varchar(120)
+  role : varchar(20)
+  free_try_on_granted : boolean
+  cumulative_spend_vnd : bigint
+  vip_tier : varchar(20)
+  active : boolean
+  created_at : timestamptz
+  updated_at : timestamptz
+}
+
+entity "products" as products {
+  ● id : uuid
+  --
+  slug : varchar(160) UQ
+  name : varchar(200)
+  category : varchar(40)
+  description : text
+  fabric_specs : varchar(500)
+  size_chart_json : text
+  base_price_vnd : bigint
+  thumbnail_key : varchar(300)
+  garment_tryon_key : varchar(300)
+  status : varchar(20)
+  created_at : timestamptz
+  updated_at : timestamptz
+}
+
+entity "product_variants" as variants {
+  ● id : uuid
+  --
+  ○ product_id : uuid FK
+  sku : varchar(80) UQ
+  size : varchar(10)
+  color : varchar(40)
+  color_hex : varchar(10)
+  price_override_vnd : bigint
+  stock_qty : integer
+  reserved_qty : integer
+  active : boolean
+  version : bigint
+}
+
+entity "stock_movements" as movements {
+  ● id : uuid
+  --
+  ○ variant_id : uuid FK
+  movement_type : varchar(30)
+  quantity_delta : integer
+  reference_code : varchar(80)
+  note : varchar(500)
+  performed_by : uuid
+  created_at : timestamptz
+}
+
+entity "orders" as orders {
+  ● id : uuid
+  --
+  order_code : varchar(32) UQ
+  customer_id : uuid
+  recipient_name : varchar(120)
+  recipient_phone : varchar(20)
+  shipping_address : varchar(500)
+  payment_method : varchar(30)
+  payment_status : varchar(20)
+  status : varchar(20)
+  subtotal_vnd : bigint
+  discount_vnd : bigint
+  total_vnd : bigint
+  reservation_expires_at : timestamptz
+  carrier_name : varchar(80)
+  tracking_number : varchar(80)
+  utm_source : varchar(80)
+  utm_campaign : varchar(80)
+  completed_at : timestamptz
+  created_at : timestamptz
+  updated_at : timestamptz
+}
+
+entity "order_items" as items {
+  ● id : uuid
+  --
+  ○ order_id : uuid FK
+  ○ variant_id : uuid FK
+  product_name_snapshot : varchar(200)
+  sku_snapshot : varchar(80)
+  size_snapshot : varchar(10)
+  color_snapshot : varchar(40)
+  unit_price_vnd : bigint
+  quantity : integer
+}
+
+entity "otp_verifications" as otp {
+  ● id : uuid
+  --
+  user_id : uuid
+  phone : varchar(20)
+  otp_code : varchar(10)
+  attempts : integer
+  expires_at : timestamptz
+  verified_at : timestamptz
+  created_at : timestamptz
+}
+
+products ||--o{ variants : product_id
+variants ||--o{ movements : variant_id
+orders ||--o{ items : order_id
+variants ||--o{ items : variant_id
+users ||..o{ orders : "customer_id (logical)\n "
+users ||..o{ otp : "user_id (logical)\n "
+
+legend bottom
+  ● PK   |   ○ FK   |   Solid crow's foot: physical FK   |   Dashed crow's foot: logical UUID reference
+end legend
+
+@enduml

@@ -1,0 +1,44 @@
+@startuml uc01_browse
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Customer|
+start
+:Open the storefront;
+:Type a keyword or
+pick a category;
+
+|#E8F8F5|Storefront System|
+:Query ACTIVE products and
+their variants from PostgreSQL;
+:Apply the category, size,
+colour and price filters
+in the same request;
+:Sort the matches and
+paginate the result set;
+:Render the product grid with
+thumbnail, price and stock;
+
+|#EBF5FB|Customer|
+:Scan the grid and change
+filters or sort order;
+:Paging through the result
+repeats the query;
+
+|#E8F8F5|Storefront System|
+:Return the next page of
+matching products;
+stop
+@enduml

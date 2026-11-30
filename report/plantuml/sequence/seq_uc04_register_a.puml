@@ -1,0 +1,66 @@
+@startuml seq_uc04_register_a
+' UC-04 (part 1)  Register the account and send the phone OTP
+' Part 1 of 2 — same participants as the other part(s).
+
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 14
+skinparam dpi 200
+skinparam shadowing false
+skinparam maxMessageSize 70
+skinparam sequenceMessageAlignment left
+skinparam wrapWidth 200
+skinparam sequence {
+ArrowColor #33506B
+ArrowThickness 1.1
+LifeLineBorderColor #9FB3C6
+LifeLineBackgroundColor #E4ECF3
+GroupBorderColor #6E8CA6
+GroupHeaderFontColor #1B2A3A
+ParticipantBorderColor #4A6E8F
+ParticipantBackgroundColor #EEF3F8
+ParticipantFontColor #1B2A3A
+ActorBorderColor #4A6E8F
+ActorBackgroundColor #EEF3F8
+ActorFontColor #1B2A3A
+NoteBorderColor #8FA6B8
+NoteBackgroundColor #F6F9FC
+}
+hide footbox
+autonumber 1
+
+' Two non-breaking spaces each side widen the label box without moving the
+' lifeline, so the leading "C" keeps clear of the canvas edge after rendering.
+actor "  Customer  " as U
+participant "RegisterPage\n+ api.ts" as UI <<UI>>
+participant "Auth\nController" as C <<Web>>
+participant "Auth\nService" as AS <<Domain>>
+participant "Otp\nService" as OS <<Domain>>
+participant "Credit\nService" as CS <<Domain>>
+
+U -> UI : name, email,\nphone, pass
+UI -> C : POST /register
+activate C
+C -> AS : register(req)
+activate AS
+AS -> AS : userRepository\n.existsByEmail...
+AS -> AS : save(user),\nphoneVerified=false
+note over C, AS : role CUSTOMER,\nvipTier STANDARD
+AS --> C : AuthResult
+deactivate AS
+C --> UI : 201 user + cookie
+deactivate C
+note over C, CS : register also sets the\nACCESS_TOKEN cookie (1a)
+UI -> C : POST /otp/send
+activate C
+C -> OS : send(phone, userId)
+activate OS
+OS -> OS : check("otp-send",\n5 / 10 min)
+OS -> OS : 6 digits, TTL 5 min
+OS --> C : OtpSendResponse
+deactivate OS
+note over C, OS : SmsOtpAdapter (mock)\nlogs the code; filter\n12 / 5 min / IP
+C --> UI : 200 devOtpCode
+deactivate C
+note over UI, CS : continued in part 2
+@enduml

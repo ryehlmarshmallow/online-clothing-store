@@ -1,0 +1,81 @@
+@startuml seq_uc08_tryon_b
+' UC-08 (part 2)  Non-transactional provider call (90 s timeout) + 3-phase persistence
+' Part 2 of 2 — same participants as the other part(s).
+
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 14
+skinparam dpi 200
+skinparam shadowing false
+skinparam maxMessageSize 70
+skinparam sequenceMessageAlignment left
+skinparam wrapWidth 200
+skinparam sequence {
+ArrowColor #33506B
+ArrowThickness 1.1
+LifeLineBorderColor #9FB3C6
+LifeLineBackgroundColor #E4ECF3
+GroupBorderColor #6E8CA6
+GroupHeaderFontColor #1B2A3A
+ParticipantBorderColor #4A6E8F
+ParticipantBackgroundColor #EEF3F8
+ParticipantFontColor #1B2A3A
+ActorBorderColor #4A6E8F
+ActorBackgroundColor #EEF3F8
+ActorFontColor #1B2A3A
+NoteBorderColor #8FA6B8
+NoteBackgroundColor #F6F9FC
+SequenceGroupBodyBackgroundColor transparent
+SequenceGroupBackgroundColor #F8FAFC
+SequenceGroupHeaderFontSize 13
+}
+hide footbox
+autonumber 19
+
+actor "Customer" as U
+participant "TryOnModal\n+ api.ts" as UI <<UI>>
+participant "TryOnController" as C <<Web>>
+participant "TryOnService" as S <<Domain>>
+participant "CreditService" as CS <<Domain>>
+participant "S3Storage\nAdapter" as S3 <<Infra>>
+participant "AiTryOnAdapter" as AI <<Infra>>
+
+note over S, AI : continued from part 1
+S -> AI : generate(TryOnRequest)
+activate AI
+activate S
+note over S, AI : virtual thread, 90 s timeout (outside TX)
+alt
+  note right of C : success
+  AI --> S : TryOnResult
+  deactivate AI
+  note over S, S3 : Phase 3 (TX-2, REQUIRES_NEW)
+  S -> S3 : putObject(outputKey)
+  activate S3
+  S3 --> S : stored, +7 d
+  deactivate S3
+  S -> CS : consumeTryOn
+  activate CS
+  CS -> CS : lock user row,\nledger -1 inherits expiry
+  CS --> S : ledger entry
+  deactivate CS
+  S -> S : session SUCCEEDED
+  S --> C : 202 response
+else
+  note right of C : timeout
+  AI --> S : TryOnTimeoutException
+  deactivate AI
+  S -> S : session TIMEOUT,\nzero ledger rows
+  S --> C : 202 TIMEOUT
+else
+  note right of C : error
+  AI --> S : TryOnProviderException
+  deactivate AI
+  S -> S : session FAILED,\nzero charge
+  S --> C : 202 FAILED
+end
+deactivate S
+C --> UI : 202 Accepted
+UI --> U : preview/error
+note over UI, C : mock adapter: "fail"\nand "timeout" simulate a fault
+@enduml

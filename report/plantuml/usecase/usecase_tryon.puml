@@ -1,0 +1,67 @@
+@startuml usecase_tryon
+' ---------------------------------------------------------------------------
+' AI virtual try-on and credit billing subsystem - UC-08, UC-09, UC-10.
+' All four included behaviours live INSIDE the subsystem boundary; the two
+' external providers sit outside it. The include arrows run to the right of the
+' base use cases and the provider arrows run to the left, so no <<uses>> arrow
+' ever crosses UC-10 or an <<include>> arrow. Every «include»/«uses» label carries
+' trailing no-break spaces so the closing guillemet is never cut by its dashes.
+' ---------------------------------------------------------------------------
+skinparam dpi 200
+skinparam pageMargin 12
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam roundcorner 10
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #FAFCFF
+skinparam packageBorderColor #2C3E50
+skinparam usecaseBackgroundColor #F0F4F8
+skinparam usecaseBorderColor #1A5276
+skinparam usecaseBorderThickness 1.2
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+skinparam ArrowFontSize 10
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 46
+
+actor "Registered\nCustomer" as cust
+actor "AI Try-On\nService" as ai <<External>>
+actor "Payment\nGateway (VNPay)" as gw <<External>>
+
+rectangle "AI Try-On & Credit Billing Subsystem" as sys {
+  usecase "UC-08: Generate\nVirtual Try-On" as UC8
+  usecase "UC-09: Purchase\nCredits / Plan" as UC9
+  usecase "UC-10: Manage Consent\n& Try-On Images" as UC10
+  usecase "Record Explicit\nUser Consent" as consent
+  usecase "Deduct 1 Credit /\nLog Free Trial" as deduct
+  usecase "Post to\nAppend-Only Ledger" as ledger
+  usecase "Enforce Auto-Delete\n(24 h input / 7 d output)" as purge
+
+  ' Base column in numeric order; each included behaviour sits one rank right.
+  UC8 -[hidden]down- UC9
+  UC9 -[hidden]down- UC10
+  consent -[hidden]down- deduct
+  ledger -[hidden]down- purge
+  UC8 -[hidden]right- consent
+  UC9 -[hidden]right- ledger
+  UC10 -[hidden]right- purge
+}
+
+
+ai -[hidden]down- UC8
+gw -[hidden]down- UC8
+
+sys -[hidden]left- cust
+cust --> UC8
+cust --> UC9
+cust --> UC10
+
+UC8 ..> consent : <<include>>    
+UC8 ..> deduct : <<include>>         
+UC9 ..> ledger : <<include>>    
+UC10 ..> purge : <<include>>    
+UC8 ..> ai : <<uses>>
+UC9 ..> gw : <<uses>>
+@enduml

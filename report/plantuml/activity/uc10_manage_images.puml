@@ -1,0 +1,63 @@
+@startuml uc10_manage_images
+' Withdrawal is the then-arm (left) and the single-session delete is the
+' else-arm (right), so no branch arrow crosses the other branch column.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Registered Customer|
+start
+:Open privacy and
+try-on history;
+
+|#E8F8F5|Storefront App|
+:Show the active consent
+version and the stored
+input and output images;
+
+|#EBF5FB|Registered Customer|
+if (Action?) then (Delete one)
+  |#EBF5FB|Registered Customer|
+  :Delete the
+  selected try-on
+  images;
+  |#E8F8F5|Storefront App|
+  :Delete the stored input
+  and output objects;
+  :Clear the storage keys
+  and mark the session
+  DELETED;
+  stop
+else (Withdraw)
+  |#EBF5FB|Registered Customer|
+  :Withdraw privacy consent;
+  |#E8F8F5|Storefront App|
+  :Purge every input and
+  output of the customer;
+  :Store the withdrawal
+  timestamp;
+  :Block new try-ons until
+  consent is given again;
+  stop
+endif
+
+|#E8F8F5|Storefront App|
+start
+:Hourly retention job;
+:Delete inputs past 24 h;
+:Delete outputs past 7 days;
+:Mark purged sessions
+DELETED;
+stop
+@enduml

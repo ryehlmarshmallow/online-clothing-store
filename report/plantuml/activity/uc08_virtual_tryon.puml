@@ -1,0 +1,72 @@
+@startuml uc08_virtual_tryon
+' The failure arm is the then-arm (left) and the success arm is the else-arm
+' (right, next to the AI adapter lane), so the returned rendering never crosses
+' the failure column.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Customer|
+start
+:Open a garment and
+click try-on;
+
+|#E8F8F5|Storefront App|
+if (Verified,
+consented?) then (no)
+  :Require phone OTP or
+  the TRY_ON consent;
+  stop
+else (yes)
+  :Check the balance
+  and the spend cap;
+endif
+
+if (Credit left,
+cap ok?) then (no)
+  :Offer the credit shop
+  or the cap notice;
+  stop
+else (yes)
+  :Phase 1: persist the
+  PROCESSING session and
+  the private portrait
+  (24 h, REQUIRES_NEW);
+  :Phase 2: call the adapter
+  with a 90 s deadline,
+  outside any transaction;
+endif
+
+|#FDEDEC|AI Adapter|
+if (Failed?) then (yes)
+  |#E8F8F5|Storefront App|
+  :Mark FAILED;
+  :Charge no credit;
+  |#EBF5FB|Customer|
+  :See the error;
+  stop
+else (no)
+  |#FDEDEC|AI Adapter|
+  :Return the rendering;
+  |#E8F8F5|Storefront App|
+  :Phase 3: store the output
+  (7 day retention) and
+  consume 1 credit in a
+  new transaction;
+  |#EBF5FB|Customer|
+  :Inspect, download or
+  delete the result;
+  stop
+endif
+@enduml

@@ -1,0 +1,101 @@
+# Java / Maven
+backend/target/
+target/
+*.class
+*.jar
+!backend/.mvn/wrapper/maven-wrapper.jar
+*.war
+*.ear
+*.log
+hs_err_pid*
+replay_pid*
+
+# Maven wrapper and IDE metadata
+backend/.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+.factorypath
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+.idea/
+.vscode/
+
+# Node / Vite / tests
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# LaTeX build artifacts (the sources, figures, PlantUML and scripts stay tracked)
+report/build/
+# report/main.pdf
+latex.out/
+*.aux
+*.lof
+*.lot
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex(busy)
+*.bbl
+*.blg
+*.xdv
+*.nav
+*.snm
+*.vrb
+*.idx
+*.ilg
+*.ind
+*.run.xml
+*.bcf
+
+# Playwright capture tooling: keep the script, package files and lockfile, drop caches/traces
+report/scripts/node_modules/
+report/scripts/playwright-report/
+report/scripts/test-results/
+report/scripts/.cache/
+report/scripts/*.tmp.png
+
+# Environment and local configuration
+.env
+.env.local
+.env.*.local
+*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Runtime/temp files
+*.pid
+*.seed
+tmp/
+
+# Demo media: the twelve catalogue photographs and the try-on portraits ship with the
+# repository (every source and SHA-256 is listed in demo-media/SOURCES.txt). The celebrity
+# sample portraits and the archived CatVTON portraits stay local, not redistributed.
+demo-media/_portraits/celebrity-*.jpg
+demo-media/_portraits/archive-ai/
+
+# Reference material kept locally, not redistributed
+report/Example_Report.pdf
+
+# Generated analysis and local review scratch
+graphify-out/
+review/
+
+# Local agent/IDE tooling, machine-specific
+.dsh/

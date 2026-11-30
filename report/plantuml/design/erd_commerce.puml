@@ -1,0 +1,101 @@
+@startuml erd_commerce
+' Payment / credit / try-on ERD -- matches domain/entity mappings, PostgreSQL
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam entityBorderColor #334155
+skinparam entityBackgroundColor #F8FAFC
+skinparam entityFontSize 12
+skinparam entityAttributeFontSize 10
+skinparam nodesep 18
+skinparam ranksep 40
+hide empty methods
+hide circle
+
+entity "payment_transactions" as payments {
+  ● id : uuid
+  --
+  idempotency_key : varchar(160) UQ
+  target_type : varchar(20)
+  target_id : uuid
+  payer_user_id : uuid
+  provider : varchar(40)
+  gateway_txn_ref : varchar(120) UQ
+  amount_vnd : bigint
+  status : varchar(20)
+  raw_callback_json : text
+  created_at : timestamptz
+  updated_at : timestamptz
+}
+
+entity "credit_offers" as offers {
+  ● id : uuid
+  --
+  code : varchar(40) UQ
+  name : varchar(120)
+  offer_type : varchar(20)
+  credits : integer
+  price_vnd : bigint
+  validity_days : integer
+  active : boolean
+}
+
+entity "credit_ledger" as ledger {
+  ● id : uuid
+  --
+  user_id : uuid
+  entry_type : varchar(30)
+  credits_delta : integer
+  expires_at : timestamptz
+  idempotency_key : varchar(160) UQ
+  reference_id : varchar(80)
+  note : varchar(300)
+  created_at : timestamptz
+}
+
+entity "tryon_sessions" as tryon {
+  ● id : uuid
+  --
+  user_id : uuid
+  ○ product_id : uuid FK
+  consent_id : uuid
+  input_storage_key : varchar(300)
+  input_expires_at : timestamptz
+  output_storage_key : varchar(300)
+  output_expires_at : timestamptz
+  status : varchar(20)
+  provider_name : varchar(60)
+  latency_ms : integer
+  estimated_cost_vnd : integer
+  credit_ledger_id : uuid
+  error_message : varchar(500)
+  created_at : timestamptz
+}
+
+entity "consent_records" as consent {
+  ● id : uuid
+  --
+  user_id : uuid
+  policy_version : varchar(30)
+  purpose : varchar(80)
+  consented_at : timestamptz
+  withdrawn_at : timestamptz
+}
+
+ledger ||..o{ tryon : "credit_ledger_id\n "
+consent ||..o{ tryon : "consent_id\n "
+payments }o..|| offers : "target_id (CREDIT_OFFER)\n "
+
+legend bottom
+  ● PK   |   ○ FK   |   Solid crow's foot: physical FK   |   Dashed crow's foot: logical UUID reference
+end legend
+
+@enduml

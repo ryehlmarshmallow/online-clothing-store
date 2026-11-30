@@ -1,0 +1,61 @@
+@startuml uc13_fulfill_shipment
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#F4ECF7|Staff|
+start
+:Open the fulfillment queue
+and pick a CONFIRMED order;
+
+|#E8F8F5|Order Management System|
+:Lock the order and build the
+pick list from the item SKUs;
+
+|#F4ECF7|Staff|
+:Pick, verify and pack
+the garments;
+:Move the order to PREPARING;
+
+if (Carrier API integrated?) then (no)
+  |#F4ECF7|Staff|
+  :Hand the parcel to the courier
+  and type the carrier name and
+  the tracking number;
+else (yes)
+  |#E8F8F5|Order Management System|
+  :Request a waybill from the
+  carrier API and store the
+  returned tracking number;
+endif
+
+|#E8F8F5|Order Management System|
+:Deduct the reserved stock and
+write FULFILL_DEDUCT movements;
+:Set the order SHIPPED with
+carrier and tracking number;
+:Expose the tracking link to
+the customer;
+
+|#EAFAF1|Delivery Provider|
+:Deliver the parcel to the
+recipient;
+
+|#F4ECF7|Staff|
+:Mark the order COMPLETED;
+:For COD, record payment PAID
+and add the total to the
+customer lifetime spend;
+stop
+@enduml

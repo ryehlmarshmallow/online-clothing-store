@@ -1,0 +1,98 @@
+% ============================================================
+% CHAPTER 5: CONCLUSION AND FUTURE WORK
+% ============================================================
+\section{Conclusion and Future Work}
+\label{ch:conclusion}
+
+\subsection{Conclusion}
+
+This report analysed and designed an online clothing store whose distinguishing capability is a metered virtual try-on. The project set out to solve three problems at once: purchase uncertainty for the customer, inventory and order consistency for the store, and a sustainable operating cost for AI inference. The design answers each with a specific mechanism rather than with a feature list: try-on is gated by consent, phone verification and a credit ledger; inventory is protected by a conditional update inside one transaction and a hold that only counts operating hours; and every external dependency sits behind an adapter so that a provider can be replaced without touching domain logic.
+
+The implemented system delivers the planned scope. The storefront supports catalogue browsing with keyword, category, size, colour and price filters, variant-level product detail with live availability, a persistent cart, guest and authenticated checkout, order tracking by code and phone, and an account area with orders, returns, try-on history and privacy controls. The try-on module records consent, stores the portrait privately, calls the provider within a 90-second deadline, stores the result for seven days, and consumes exactly one credit only after a successful generation. The billing module sells three offers through an idempotent payment callback and records every grant, consumption, manager adjustment and credit-lot expiry in an append-only ledger. The back office covers product and variant authoring with a maker--checker price control, per-SKU stock intake with an audited movement log, a fulfilment queue, return inspection, a manager approval queue, VIP and promotion configuration, a business and AI-cost dashboard with CSV export, user and role administration, and operational configuration.
+
+Chapter~\ref{ch:analysis} verified the behaviour against the source code and corrected several modelling errors that the first draft had inherited. The most consequential corrections were that a returning verified customer does not pass through an OTP on every login, that a cash-on-delivery customer receives an order code immediately rather than waiting for staff, that staff price edits require approval while manager edits do not, that stock intake is recorded per SKU rather than through purchase orders and barcode printing, that the report exports CSV only, and that system configuration edits operational parameters rather than provider secrets. Chapter~\ref{ch:design} then documented the architecture, packages, classes, schema and interface that actually implement that behaviour.
+
+\subsection{Verified Outcomes}
+
+The most important claims in this report are not asserted; they are covered by an automated test suite of 24 classes and 72 test cases; 19 of those classes (39 tests) run against a real PostgreSQL instance through Testcontainers, and the remaining five are plain unit tests. Table~\ref{tab:verified-outcomes} summarises what each group of tests proves and the outcome of the most recent run.
+
+\begingroup
+\scriptsize
+\begin{xltabular}{\textwidth}{L{3.3cm} L{4.2cm} Y}
+\caption{Verified outcomes of the automated test suite (72 tests across 24 classes, 0 failures)}
+\label{tab:verified-outcomes}\\
+\toprule
+\headrow{Claim} & \headrow{Evidence} & \headrow{Result} \\
+\midrule
+\endfirsthead
+\caption[]{Verified outcomes of the automated test suite (continued)}\\
+\toprule
+\headrow{Claim} & \headrow{Evidence} & \headrow{Result} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+No oversell under concurrency (NFR-07, FR-13) & \codeb{InventoryConcurrencyTest}: 20 concurrent checkouts compete for limited stock on one variant; the test asserts that only the available units succeed and that every other request fails with an insufficient-stock error. & 72 tests, 0 failures. Reserved quantity equals physical stock and available quantity is zero after the run; the order count equals the stock, so no unit was sold twice. \\
+\addlinespace
+Exactly-once payment effects (NFR-07, FR-24) & \codeb{PaymentIdempotencyTest}: duplicate and six-way concurrent callbacks for the same transaction; \codeb{PaymentMockGuardTest}: a mock callback may not settle a VNPay transaction. & One callback applies the effect, the others return ``already processed''; credit balance increases once; a mock callback against a VNPay transaction is rejected and the transaction stays initiated. \\
+\addlinespace
+Zero-charge try-on failure (FR-23, NFR-02) & \codeb{TryOnCreditReversalTest}: provider failure, provider timeout, then success; \codeb{TryOnUnreadableImageTest}: corrupt portrait. & Failed and timed-out sessions leave the balance unchanged and write no consumption row; the successful session deducts one credit and stores an output; a corrupt portrait fails with no charge. \\
+\addlinespace
+Three-phase try-on persistence (FR-22, NFR-07) & \codeb{TryOnServiceTransactionTest}: one case asserts that no transaction is active while the adapter runs; the others verify that a failed or missing credit charge deletes the stored output and commits a zero-charge \code{FAILED} row, while a successful charge finalises \code{SUCCEEDED}. & The provider call runs with no database transaction or pooled connection open; a failure or timeout still commits a zero-charge terminal state. \\
+\addlinespace
+Local \code{sd-cpp} adapter contract (FR-22) & \codeb{SdCppAiTryOnAdapterTest}: successful multipart call, JPEG detection, busy GPU semaphore, unreachable endpoint, timeout, HTTP 500 error extraction, missing garment and WebP rejection. & Each case maps to the documented provider or timeout exception; a real local generation was also captured end-to-end for Figure~\ref{fig:ui-m08}. \\
+\addlinespace
+Demo media seeding (FR-20) & \codeb{DataSeederMediaTest}: per-slug main/try-on files, single-file reuse, refresh without a database wipe, custom-key preservation and portrait-directory exclusion. & The seeder publishes the twelve real garment photographs when \code{DEMO_MEDIA_DIR} is set and falls back to studio placeholders only when it is unset. \\
+\addlinespace
+Low-volume turnover precision (FR-26) & \codeb{ReportMetricsTest}: a completed order with four units over the seeded stock asserts a non-zero four-decimal turnover. & A demo window that evaluates to \code{0.0042} is reported as \code{0.004x} instead of collapsing to zero, while the AI-cost guardrail assertions remain unchanged. \\
+\addlinespace
+Single credit, concurrent consumption (FR-24) & \codeb{TryOnCreditRaceTest}: two concurrent consumptions against a one-credit balance. & Exactly one consumption succeeds and the final balance is zero; the row-locked balance check prevents a double spend. \\
+\addlinespace
+Operating-hour reservation arithmetic (FR-13) & \codeb{OperatingHoursCalculatorTest}: eight cases covering before opening, at closing, late evening, an exact boundary, a hold longer than one day and a zero hold. & Every case matches the expected expiry, including carry-over to the next opening and multi-day carry-over. \\
+\addlinespace
+Maker--checker approval (FR-18) & \codeb{ApprovalGovernanceTest}: staff price override, requester self-review, duplicate size/colour and blank SKU. & A staff price edit creates a pending request and does not change the price; the reviewer then applies it; self-approval and self-rejection are rejected and the request stays pending; variant invariant violations are refused. \\
+\addlinespace
+Return, exchange and refund integrity (FR-15) & \codeb{RefundIntegrityTest}, \codeb{ReturnExchangeInventoryTest}, \codeb{ReturnWindowConfigTest}. & A refund above the order total is rejected; approval restocks items, refunds the order and reverses accumulated spend exactly once; an exchange restocks the returned item and deducts the replacement atomically; the return window follows the configured number of days. \\
+\addlinespace
+Credit expiry attribution (FR-24) & \codeb{CreditExpiryTest}. & An expired pack and the consumptions it funded leave the active balance together, instead of reducing a later pack. \\
+\addlinespace
+Stock intake response contract (FR-12) & \codeb{InventoryIntakeTest}: intake seven units and map the response. & The response carries the product name and SKU snapshot, the stock moves from 5 to 12 and one \codeb{INTAKE} movement is written. This test was added after an end-to-end check exposed a detached-proxy failure in the endpoint. \\
+\addlinespace
+Abuse and configuration guards (FR-18, FR-19) & \codeb{RateLimitTest} (5 cases), \codeb{OtpAttemptCounterTest}, \codeb{SystemConfigValidationTest}, \codeb{PromotionWindowTest}, \codeb{ReportMetricsTest}, \codeb{ProductVariantVisibilityTest}. & Sliding-window limits return 429 with a retry hint; the rightmost forwarded address is trusted; wrong OTP attempts persist to lockout; invalid operating hours and negative guardrails are refused; an out-of-window promotion is not offered; the report excludes cancelled orders, measures the 40\% AI guardrail against credit revenue rather than clothing revenue, and the CSV daily rows omit window totals; inactive variants are hidden from the storefront but retained for administration. \\
+\end{xltabular}
+\endgroup
+
+The frontend is covered less deeply than the backend. It passes a strict TypeScript build and a Vitest suite of 21 tests in two files, covering the formatting helpers and the safe post-login redirect resolver, and the report screenshots in Section~\ref{sec:ui-design} were produced by a Playwright script that drives the real interface against the running Docker stack. That script is a capture tool, however, not an assertion suite: it proves that the screens render with real data, not that every interaction is regression-tested. This asymmetry is stated here deliberately rather than hidden, and the first item of future work addresses it.
+
+\subsection{Known Limitations}
+
+\begin{itemize}
+    \item \textbf{Payment is sandbox-only.} The mock provider is used for the demo and the VNPay sandbox adapter is implemented and signature-verified, but no live merchant onboarding, reconciliation statement or settlement process exists yet.
+    \item \textbf{Single-instance assumptions.} Rate limiting is an in-memory sliding window and the two scheduled jobs run inside the API process. Both are correct for the demo and for a single-instance pilot, and both would need a shared store and a leader election or external scheduler before horizontal scaling.
+    \item \textbf{Schema management.} Hibernate updates the schema from the entity classes. This keeps a small project simple but is not a substitute for versioned migrations in production.
+    \item \textbf{Try-on quality is only locally verified.} The demo now supports a real local \code{sd-cpp} generation alongside the deterministic mock, which proves the pipeline, the privacy controls and the billing guarantees against an actual image model. Commercial provider quality, latency and cost per successful generation still need a structured benchmark in the pilot.
+    \item \textbf{Performance targets are not yet measured.} The 2-second storefront target and the 30-second try-on p95 are acceptance targets, not findings. Only the 90-second hard timeout and the failure behaviour are verified automatically.
+    \item \textbf{Carrier integration is manual.} Shipment data is recorded by staff and stored on the order; there is no live carrier API and no delivery webhook. The delivery adapter port exists as the integration seam but is not yet invoked by the shipping flow.
+    \item \textbf{Two back-office gaps.} A stock-adjustment request can be created through the API but has no dedicated form in the interface, and product media is entered as a storage key rather than uploaded through the browser. Both are genuine gaps rather than design choices, and both are addressed in the future work.
+    \item \textbf{Referral attribution is partly client-side.} The storefront captures UTM parameters and sends them with checkout, where they are persisted on the order. The \code{/referrals/track} endpoint validates and acknowledges the payload but does not persist it, so a landing without a completed order leaves no attribution record.
+    \item \textbf{Retention is application-enforced.} Input and output images carry retention timestamps and an hourly job deletes them; the bucket lifecycle policy is not configured as a second line of defence.
+    \item \textbf{Scope boundaries.} One store, one warehouse, one garment per try-on, one online gateway, two credit packs, one monthly plan, a single storewide percentage promotion and no coupon engine. There is no multi-currency, no localisation and no native mobile application.
+    \item \textbf{Accessibility and usability are not audited.} The interface uses semantic markup, labelled controls and keyboard-reachable overlays, but dialogs do not trap focus, reduced-motion preferences are not honoured, and no formal WCAG audit or usability study has been run.
+\end{itemize}
+
+\subsection{Future Work}
+
+\begin{enumerate}
+    \item \textbf{Front-end regression suite.} Promote the Playwright capture script into an assertion suite with seeded fixtures, covering authentication, checkout, try-on consent and failure, credit purchase, fulfilment and approval. Add component tests for the variant matrix, the cart and the approval queue.
+    \item \textbf{Close the back-office and attribution gaps.} Add the stock-adjustment request form, an authenticated product-media upload that reuses the existing storage proxy, and server-side persistence of referral attribution so that a landing without a completed order is still measurable.
+    \item \textbf{Provider evaluation.} Run a structured comparison of two or three real try-on providers against a fixed portrait and garment set, measuring latency, failure rate, perceived quality and cost per successful generation, then re-price the packs against the 40\% variable-cost rule.
+    \item \textbf{Operational hardening.} Introduce versioned database migrations, a shared rate-limit store, an external scheduler or leader election, structured audit export, and bucket lifecycle rules that duplicate the application retention policy.
+    \item \textbf{Delivery integration.} Replace manual tracking entry with a carrier adapter that creates waybills and receives delivery webhooks, while keeping manual entry as the fallback.
+    \item \textbf{Commercial features.} Add coupon and campaign rules, an annual plan with an explicit renewal policy, and a refund settlement workflow that reconciles gateway refunds rather than only marking the order refunded.
+    \item \textbf{Personalisation and sizing.} Use the size charts, return reasons and try-on history to recommend a size, and evaluate whether a size recommendation reduces returns more than the try-on image does.
+    \item \textbf{Observability and performance.} Add structured metrics for checkout latency, reservation expiry, callback duplication and AI cost per order; run a load test at the design load of 20--50 orders per day with a peak multiplier, and turn the acceptance targets into monitored service-level objectives.
+    \item \textbf{Security and compliance.} Add a content-security policy, move secrets to a managed secret store, schedule dependency and container scanning, and complete the cross-border data-transfer assessment before a foreign AI provider is enabled for real customer photos.
+    \item \textbf{Accessibility and internationalisation.} Run a WCAG~2.2 AA audit, add keyboard and screen-reader regression checks, and externalise user-facing strings so that a second language can be added without touching components.
+\end{enumerate}
+
+The project therefore ends with a working, tested system and a clear, evidence-based list of what remains. The central design decision, that an expensive and failure-prone external capability should be optional, consent-gated, metered and replaceable, is the part most likely to remain valid as the specific providers, prices and models change.

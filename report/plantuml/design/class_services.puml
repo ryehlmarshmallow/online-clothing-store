@@ -1,0 +1,209 @@
+@startuml class_services
+' Controller -> service -> repository wiring, derived from the real Spring beans
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam nodesep 2
+skinparam ranksep 8
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam classBorderColor #334155
+skinparam classBackgroundColor #F1F5F9
+skinparam classFontSize 11
+skinparam classAttributeFontSize 8
+skinparam rectangleBorderColor #334155
+skinparam rectangleFontColor #1E293B
+skinparam rectangleBackgroundColor #F8FAFC
+hide circle
+hide empty members
+
+rectangle "controller.storefront" as cstore {
+  class "AuthController" as AuthC {
+    + register(RegisterRequest) : UserResponse
+  }
+  class "ProductController" as ProdC {
+    + list(q, category, size, color) : Page
+  }
+  class "OrderController" as OrderC {
+    + checkout(CheckoutRequest) : CheckoutResponse
+    + track(code, phone) : PublicOrder
+  }
+  class "CreditController" as CreditC {
+    + purchase(CreditPurchaseRequest) : CreditPurchase
+  }
+  class "TryOnController" as TryOnC {
+    + generate(productId, file) : TryOnResponse
+  }
+  class "PrivacyController" as PrivacyC {
+    + giveConsent(ConsentRequest) : ConsentResponse
+  }
+}
+
+rectangle "controller.admin" as cadmin {
+  class "AdminProductController" as AProdC {
+    + create(ProductUpsertRequest) : ProductDetail
+  }
+  class "AdminOrderController" as AOrderC {
+    + ship(id, ShipOrderRequest) : OrderResponse
+  }
+  class "AdminInventoryController" as AInvC {
+    + intake(StockIntakeRequest) : StockMovement
+  }
+  class "AdminReturnController" as ARetC {
+    + inspect(id, ReturnInspectRequest) : Return
+  }
+  class "AdminApprovalController" as AApprC {
+    + approve(id, note) : ApprovalResponse
+  }
+  class "AdminPromotionController" as APromC {
+    + create(PromotionRequest) : Promotion
+  }
+  class "AdminReportController" as ARepC {
+    + summary(days) : ReportSummary
+  }
+  class "AdminUserController" as AUserC {
+    + updateRole(id, Role) : UserResponse
+  }
+  class "AdminConfigController" as AConfC {
+    + update(ConfigUpdateRequest) : Config
+  }
+  class "AdminCreditController" as ACredC {
+    + requestAdjustment(CreditAdjustmentRequest) : Approval
+  }
+}
+
+rectangle "controller.webhook" as cweb {
+  class "PaymentWebhookController" as WebhookC {
+    + vnpay(Map<String,String>) : void
+  }
+}
+
+rectangle "service" as svc {
+  class "AuthService" as AuthS {
+    + login(LoginRequest) : AuthResult
+  }
+  class "OtpService" as OtpS {
+    + send(phone, userId) : OtpSendResponse
+  }
+  class "ProductService" as ProdS {
+    + list(...) : PageResponse
+  }
+  class "ProductAdminService" as ProdAS {
+    + create(ProductUpsertRequest, actorId) : ProductDetail
+  }
+  class "OrderService" as OrderS {
+    + checkout(CheckoutRequest, customerId) : CheckoutResponse
+  }
+  class "PaymentService" as PayS {
+    + initiateOrderPayment(Order, PaymentMethod) : PaymentInit
+  }
+  class "CreditService" as CreditS {
+    + balance(userId) : int
+  }
+  class "TryOnService" as TryOnS {
+    + generate(userId, productId, portrait) : TryOnResponse
+  }
+  class "ReturnService" as RetS {
+    + create(customerId, orderId, req) : ReturnResponse
+  }
+  class "ApprovalService" as ApprS {
+    + approve(approvalId, reviewerId, note) : ApprovalResponse
+  }
+  class "InventoryService" as InvS {
+    + intake(StockIntakeRequest, actorId) : StockMovement
+  }
+  class "PromotionService" as PromS {
+    + create(PromotionRequest, Role, actorId) : Promotion
+  }
+  class "LoyaltyService" as LoyS {
+    + recordSpend(userId, amountVnd) : VipTier
+  }
+  class "ReportService" as RepS {
+    + summary(days) : ReportSummary
+  }
+  class "SystemConfigService" as ConfS {
+    + get(key, fallback) : String
+  }
+  class "AdminUserService" as AUserS {
+    + list() : List<UserResponse>
+  }
+  class "MediaService" as MediaS {
+    + getPublicObject(key) : byte[]
+  }
+}
+
+rectangle "repository (Spring Data JPA)" as repo {
+  interface "UserRepository" as UserR
+  interface "ProductRepository" as ProdR
+  interface "ProductVariantRepository" as VarR
+  interface "OrderRepository" as OrderR
+  interface "PaymentTransactionRepository" as PayR
+  interface "CreditLedgerRepository" as LedgerR
+  interface "TryOnSessionRepository" as TryOnR
+  interface "ApprovalRequestRepository" as ApprR
+}
+
+rectangle "adapter ports" as ports {
+  interface "AiTryOnAdapter" as AI
+  interface "PaymentGatewayAdapter" as PGW
+  interface "StorageAdapter" as Store
+  interface "SmsOtpAdapter" as Sms
+  interface "DeliveryAdapter" as Del
+}
+
+' ---- controllers -> services --------------------------------------
+AuthC --> AuthS
+AuthC --> OtpS
+ProdC --> ProdS
+OrderC --> OrderS
+OrderC --> RetS
+CreditC --> CreditS
+CreditC --> PayS
+TryOnC --> TryOnS
+PrivacyC --> TryOnS
+WebhookC --> PayS
+AProdC --> ProdAS
+AProdC --> ProdS
+AOrderC --> OrderS
+AInvC --> InvS
+ARetC --> RetS
+AApprC --> ApprS
+APromC --> PromS
+ARepC --> RepS
+AUserC --> AUserS
+AConfC --> ConfS
+ACredC --> AUserS
+
+' ---- services -> repositories -------------------------------------
+AuthS --> UserR
+OtpS --> UserR
+ProdS --> ProdR
+ProdAS --> VarR
+OrderS --> OrderR
+PayS --> PayR
+CreditS --> LedgerR
+TryOnS --> repo : "session rows"
+RetS --> OrderR
+ApprS --> ApprR
+InvS --> VarR
+PromS --> ApprR
+RepS --> OrderR
+ConfS --> ApprR
+AUserS --> UserR
+MediaS --> Store
+
+' ---- services -> ports --------------------------------------------
+TryOnS --> AI
+TryOnS --> Store
+PayS --> PGW
+OtpS --> ports
+OrderS --> Del
+
+@enduml

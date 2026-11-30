@@ -1,0 +1,271 @@
+% ============================================================
+% CHAPTER 4: DESIGN (part 1 -- architecture and packages)
+% ============================================================
+\section{Design}
+\label{ch:design}
+
+This chapter turns the analysis model into an implementation specification. It documents the architecture that was actually built, the packages that contain it, the classes and modules that implement each responsibility, the relational schema that persists it, and the interface through which a customer or an employee uses it. The design was driven by five qualities, in this order: correctness of stock and money under concurrency, exactly-once effects for payments and credits, privacy by default for customer photographs, substitutability of every external provider, and operational simplicity for a six-person team.
+
+\subsection{Architecture and Package Design}
+\label{sec:architecture}
+
+\subsubsection{Architectural Style and Rationale}
+
+The system is a three-tier web application with a hexagonal boundary around its external integrations. A React single-page application renders the two user surfaces and holds no business authority; a stateless Spring Boot REST API owns every rule, every transaction and every secret; PostgreSQL is the single source of truth. Each external capability (AI try-on, payment, object storage, SMS, delivery) is expressed as a port interface with at least two implementations: a deterministic mock used in development and automated tests, and a real adapter selected by configuration.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Architectural decisions, rejected alternatives and consequences} \label{tab:adr}
+\begin{tabularx}{\textwidth}{C{1.35cm} L{4.35cm} L{4.05cm} Y}
+\toprule
+\headrow{ID} & \headrow{Decision} & \headrow{Alternative rejected} & \headrow{Rationale and consequence} \\
+\midrule
+AD-01 & Separate React SPA and Spring Boot API in one monorepo & Server-rendered full-stack framework & A hard HTTP contract keeps the two halves independently buildable and deployable; the cost is that the API must be versioned and documented, which SpringDoc provides. \\
+AD-02 & Layered packages: controller $\rightarrow$ service $\rightarrow$ repository, with adapters at the edge & Fat controllers or active-record entities & Business rules live in one transactional layer that can be tested without HTTP; controllers only translate DTOs and HTTP status. \\
+AD-03 & Stateless JWT in an \code{HttpOnly}, \code{SameSite=Lax} cookie & Server sessions or a token in browser storage & No session store to operate, and JavaScript cannot read the credential, which removes the most common token-theft path. \\
+AD-04 & Conditional single-statement stock update with a JPA \code{@Version} column & Pessimistic row locks or a distributed lock & One indexed update is enough to prevent oversell, it holds no lock across user think-time, and failure is detected by an affected-row count. \\
+AD-05 & Append-only credit ledger with per-entry expiry and idempotency keys & A mutable balance column & Balance becomes a derived query; every change is attributable, replay-safe, and an expiring pack takes its own consumptions with it. \\
+AD-06 & Payment effects guarded by a pessimistic lock on the transaction row & Application-level uniqueness checks only & Serialises duplicate and concurrent callbacks inside the database, so exactly one effect is applied even across two instances. \\
+AD-07 & Private object storage proxied through the API & Public bucket URLs or presigned links in the page & Customer photos never leave an authenticated request path; the bucket needs no public policy, and container-internal DNS never reaches the browser. \\
+AD-08 & Provider adapters selected by \code{@ConditionalOnProperty} & Provider logic behind runtime \code{if} branches & A provider swap is an environment change; the mock doubles as the failure-injection tool for tests and demonstrations. \\
+AD-09 & Schema generated from JPA entities (\code{ddl-auto=update}) & Versioned migration tool & Acceptable for a small, single-writer schema in a course project; the consequence is that migrations must be introduced before production. \\
+AD-10 & One containerised deployment described by Docker Compose & Kubernetes or a managed platform & Reproducible on a laptop in one command; the consequence is a single-instance assumption for the scheduler and the in-memory rate limiter. \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+Figure~\ref{fig:arch_overview} shows the component view. The browser talks only to Nginx, which serves the built SPA and forwards \apipath{/api/} to the API container on the internal network. The API authenticates the cookie, applies rate limits, dispatches to a controller, and the controller delegates to a service. Services read and write through Spring Data repositories and call external capabilities only through the adapter ports. Neither the database nor the object store is reachable from the browser, and no provider credential is ever sent to the client.
+
+\reportfigure[\linewidth]{figures/design/arch_overview.png}{System architecture: React SPA, Nginx edge, Spring Boot API, PostgreSQL and replaceable external providers}{fig:arch_overview}
+
+\subsubsection{Deployment Topology}
+
+The local and demo environment is a single Docker Compose project with four services, ordered by health dependencies: the database and the object store start first, the API starts when both are healthy, and the SPA container starts when the API answers. Table~\ref{tab:deployment-services} records the images, ports, health checks and volumes that the compose file actually declares, and Figure~\ref{fig:deploy_topology} draws the same topology as a deployment diagram with two hosts, \emph{Local / Demo Host (Docker Compose)} and \emph{Pilot / Production Host (docker-compose.prod.yml)}. The object store on the local host is RustFS, labelled in the figure \emph{Local S3 Emulator (RustFS) (dev/demo substitute only)}: it exists to make development, demonstrations and automated tests self-contained and is never a production service. Production runs against native S3 object storage, either AWS S3 or Cloudflare R2.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Local and demo deployment services} \label{tab:deployment-services}
+\begin{tabularx}{\textwidth}{C{1.8cm} L{4.1cm} C{1.4cm} L{3.0cm} Y}
+\toprule
+\headrow{Service} & \headrow{Image / build} & \headrow{Host port} & \headrow{Health check} & \headrow{Purpose and dependency} \\
+\midrule
+\code{db} & \code{postgres:18-alpine} & 5432 & \codeb{pg\_isready} every 5~s & Primary database; named volume \code{pg_data}. \\
+\code{rustfs} & \codeb{rustfs/rustfs:latest} & 9000 (API), 9001 (console) & HTTP \apipath{/health} every 5~s & \textbf{Local dev/demo S3 emulator only}, not a production service: holds catalogue and private try-on images during development, demonstrations and tests; named volume \code{rustfs_data}. Production uses native S3 (AWS S3 or Cloudflare R2). \\
+\code{backend} & \code{./backend} $\rightarrow$ Temurin 25 JRE & 8080 & \codeb{GET /api/v1/products} & REST API, schedulers and adapters; waits for \code{db} and \code{rustfs}. \\
+\code{frontend} & \code{./frontend} $\rightarrow$ Nginx Alpine & 3000 $\rightarrow$ 80 & \codeb{GET /} & Serves the SPA build and reverse-proxies \apipath{/api/} to \code{backend:8080}. \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+Both application images are multi-stage builds, so no compiler, Maven repository or Node toolchain ever reaches a runtime image: the backend compiles in \codeb{eclipse-temurin:25-jdk-alpine} and runs on \codeb{eclipse-temurin:25-jre-alpine}, and the frontend builds in \codeb{node:24.22.3-alpine} and is served by \codeb{nginx:alpine}. The database and the object store use the upstream \code{postgres:18-alpine} and \codeb{rustfs/rustfs:latest} images unchanged.
+
+\reportfigure[\linewidth]{figures/design/deploy_topology.png}{Deployment topology for the local demo stack and the production pilot}{fig:deploy_topology}
+
+An optional overlay, \code{docker-compose.sd-cpp.yml}, turns the same stack into a live local AI demo without changing the default mock mode. It selects \code{AI_PROVIDER=sd-cpp}, mounts the bundled \code{./demo-media} directory read-only at \code{/app/demo-media} so the seeder can publish the twelve real garment photographs (every source and SHA-256 is listed in \code{demo-media/SOURCES.txt}), and points \code{AI_ENDPOINT} at a host \code{sd-server} on \code{host.docker.internal:1234}. The overlay also exposes \code{AI_ESTIMATED_COST_VND} (0 by default for a local GPU, 390 for the report capture) and \code{AI_SD_CPP_SIZE}, so the deterministic mock remains the default and real inference is strictly opt-in.
+
+The production compose file keeps the same API and SPA containers but removes the object-store container and publishes no backend port: the SPA container is the only public entry point, TLS is terminated in front of it, and the API connects to native S3 object storage, either AWS S3 or Cloudflare R2. RustFS does not appear in that file at all; it belongs only to the local/demo host, where it substitutes for S3. Credentials are not committed; the production file declares no fallback for the database password, the JWT secret, the storage keys and the three provider selectors, so the stack refuses to start until they are supplied.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Configuration and secret boundary} \label{tab:config-boundary}
+\begin{tabularx}{\textwidth}{L{4.1cm} L{5.3cm} Y}
+\toprule
+\headrow{Value} & \headrow{Where it lives} & \headrow{Editable at runtime?} \\
+\midrule
+Database URL, user, password & Environment (\code{.env} / compose) & No \\
+JWT secret, cookie-secure flag, token lifetime & Environment and \code{app.jwt.*} & No \\
+Object-storage endpoint, bucket, keys and the \code{app.storage.path-style} flag & Environment and \code{app.storage.*} & No \\
+Provider selectors \code{OTP_PROVIDER}, \code{PAYMENT_PROVIDER}, \code{AI_PROVIDER} & Environment and \code{app.*.provider} & No (restart) \\
+OTP code lifetime (five minutes) & \code{application.yml} (\code{app.otp.ttl-minutes}) & No (restart) \\
+VNPay merchant code, hash secret, pay and return URLs & Environment and \code{app.payment.vnpay.*} & No \\
+Operating hours, reservation hold, return window, AI timeout, AI monthly spend cap & \code{system_configs} table & Yes, by an administrator, with validation \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+\subsubsection{Backend Package Design}
+
+The backend is organised by layer first and by feature second. Figure~\ref{fig:pkg_backend} shows the packages and the permitted dependency direction; Table~\ref{tab:backend-packages} states the responsibility of each package and the rules that the implementation follows.
+
+\reportfigure[\linewidth]{figures/design/pkg_backend.png}{Backend package diagram: layered packages and adapter ports}{fig:pkg_backend}
+
+\begin{xltabular}{\textwidth}{L{4.25cm} C{1.5cm} Y}
+\caption{Backend packages, size and dependency rules}
+\label{tab:backend-packages}\\
+\toprule
+\headrow{Package} & \headrow{Files} & \headrow{Responsibility and dependency rules} \\
+\midrule
+\endfirsthead
+\toprule
+\headrow{Package} & \headrow{Files} & \headrow{Responsibility and dependency rules} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\codeb{ClothingStoreApplication} & 1 & Spring Boot entry point; enables scheduling, configuration properties and component scanning. \\
+\codeb{config} & 13 & Security, CORS, JWT, OTP, payment, AI (including the local \code{sd-cpp} knobs), storage and S3 client configuration; the brand properties; the idempotent demo seeder; SpringDoc metadata. Depends on \codeb{security}, \codeb{service} and \codeb{repository} through beans, and also on \codeb{adapter.storage}, \codeb{common}, \codeb{domain.entity} and \codeb{domain.enums} through the demo seeder and the properties beans. \\
+\codeb{security} & 6 & JWT issue and decode, cookie attachment, authentication filter, rate-limit filter and sliding-window service, authenticated principal. Depends on \codeb{domain} and \codeb{repository}, plus \codeb{config} (\code{JwtProperties}) and \codeb{common} (\code{RateLimitException}); is used by \codeb{config} and controllers. \\
+\codeb{common} & 14 & API error envelope and exception hierarchy, global exception handler, paged response wrapper, operating-hours calculator, security helper, placeholder image factory. Depends on the JDK, Spring Web/Data/Security, \codeb{config} (\code{BrandProperties}) and \codeb{security} (\code{UserPrincipal}). \\
+\codeb{domain.entity} & 17 & JPA entities; the schema source of truth. Depends on \codeb{domain.enums} only. \\
+\codeb{domain.enums} & 18 & Closed enumerations for roles, statuses, ledger types and approval types. No dependencies. \\
+\codeb{repository} & 17 & Spring Data interfaces plus the hand-written conditional updates and reporting queries. Depends on \codeb{domain}. \\
+\codeb{dto.request} / \codeb{dto.response} & 24 / 26 & Jakarta Validation request records and immutable response records. Depend on \codeb{domain.enums} for typed fields. \\
+\codeb{service} & 17 & Business rules and transaction boundaries. Depends on \codeb{repository}, \codeb{domain}, \codeb{dto}, \codeb{common} and adapter ports; never on controllers. \\
+\codeb{controller.storefront} & 10 & Public and customer endpoints under \apipath{/api/v1}. Depends on \codeb{service} and \codeb{dto}; never on \codeb{repository}. \\
+\codeb{controller.admin} & 10 & Back-office endpoints under \apipath{/api/v1/admin}; method-level role annotations. \\
+\codeb{controller.webhook} & 1 & Payment callbacks under \apipath{/api/v1/webhooks/payment}; deliberately unauthenticated but signature- or provider-gated. \\
+\codeb{adapter.ai} & 8 & Try-on port, mock composite renderer, HTTP provider, local \code{sd-cpp} provider, request/result records and provider exceptions. \\
+\codeb{adapter.payment} & 5 & Payment port, mock provider, VNPay sandbox provider with HMAC-SHA512 verification, command and result records. \\
+\codeb{adapter.storage} & 3 & Storage port, S3 implementation with bucket bootstrap, in-memory implementation for tests. \\
+\codeb{adapter.otp} & 2 & SMS port and mock implementation that returns the development code. \\
+\codeb{adapter.delivery} & 2 & Delivery port and manual implementation that records carrier and tracking data. \\
+\codeb{scheduler} & 2 & Reservation expiry every 60~s and image retention hourly; both displaceable by a feature flag. \\
+\end{xltabular}
+\tabnote{File counts are the number of \texttt{.java} files under each package in \codeb{backend/src/main/java/com/store/clothing/}, counted from the source tree on 30 November 2026; the total is 196.}
+
+Three rules are enforced by review rather than by the compiler, and they are worth stating explicitly because they are what keeps the layering honest. First, a controller never injects a repository; it receives and returns DTOs and delegates to exactly one service. Second, a service never constructs an \code{ApiError} response; it throws a typed exception from \code{common}, and the global handler maps it to a status and a stable code. Third, an adapter never throws a provider-specific exception outward: the AI port translates failures into \code{TryOnProviderException} or \code{TryOnTimeoutException}, so the service can distinguish a failure from a timeout without knowing which provider ran.
+
+\subsubsection{Frontend Package Design}
+
+The frontend is a Vite-built React SPA organised around features rather than around technical types. Figure~\ref{fig:pkg_frontend} shows the packages, and Table~\ref{tab:frontend-packages} records their responsibilities.
+
+\reportfigure[\linewidth]{figures/design/pkg_frontend.png}{Frontend package diagram: application shell, feature modules, shared components and the API client}{fig:pkg_frontend}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Frontend packages, size and responsibility} \label{tab:frontend-packages}
+\begin{tabularx}{\textwidth}{L{3.9cm} C{1.35cm} Y}
+\toprule
+\headrow{Package} & \headrow{Files} & \headrow{Responsibility} \\
+\midrule
+\codeb{src/app} & 4 & Route guard, authentication provider, cart provider and scroll restoration. Mounts no UI of its own except the guard's loading state. \\
+\codeb{src/features/auth} & 3 & Login, registration and the reusable phone OTP dialog. \\
+\codeb{src/features/catalog} & 4 & Catalogue with URL-driven filters, product detail with the inline variant matrix, product card and size-guide dialog. \\
+\codeb{src/features/cart} & 1 & Cart page; the drawer lives in the layout package because it is mounted once by the storefront shell. \\
+\codeb{src/features/checkout} & 5 & Checkout form, mock payment page, confirmation, public tracking and gateway result page. \\
+\codeb{src/features/credits} & 1 & Offer grid, balance card, recent ledger and purchase dialog. \\
+\codeb{src/features/tryon} & 1 & Four-step try-on dialog: consent, upload, processing, result or error. \\
+\codeb{src/features/account} & 6 & Tabbed account page with profile, orders, return request, try-on history and privacy panels. \\
+\codeb{src/features/admin/*} & 14 & Dashboard, products, inventory, orders, returns, approvals, promotions, users and configuration; each page owns its tables, dialogs and mutations. \\
+\codeb{src/components/ui} & 15 & Local primitive layer in the shadcn/ui idiom: button, badge, card, checkbox, dialog, input, label, select, separator, sheet, skeleton, table, tabs, textarea, toast. Built with \code{class-variance-authority} and React portals; no Radix dependency. \\
+\codeb{src/components/shared} & 10 & Status badge, price display, product image, empty/error/loading states, pagination, confirm dialog, quantity stepper and page header. \\
+\codeb{src/components/layout} & 7 & Storefront header, footer, mobile navigation, cart drawer, storefront layout, admin layout and admin sidebar. \\
+\codeb{src/lib} & 9 & \code{api.ts} (transport and the 58-method API surface), \code{brand.ts}, \code{demo-mode.ts}, \code{format.ts}, \code{media.ts}, \code{query-client.ts}, \code{redirect.ts}, \code{utils.ts}, \code{utm.ts}. \\
+\codeb{src/types} & 1 & TypeScript interfaces that mirror the backend DTOs and enums. \\
+\bottomrule
+\end{tabularx}
+\tabnote{File counts cover non-test \texttt{.ts}/\texttt{.tsx} sources under \code{frontend/src/}, counted on 30 November 2026; the two Vitest suites \code{format.test.ts} and \code{redirect.test.ts} (both in \code{src/lib}) are excluded; the two root entry files \code{App.tsx} and \code{main.tsx} are not part of any package row.}
+
+\end{table}
+
+The state design is deliberately split. Server state is owned by TanStack Query with a 30-second stale time, no refetch on window focus, and a retry policy that never retries \code{401} or \code{403}. Client state is limited to three things: the session user (a cached \apipath{/auth/me} query), the cart (React state persisted to \code{localStorage} under \code{storefront.cart.v1}, with a one-time read of the legacy key), and transient UI state such as open dialogs. Navigation state such as catalogue filters, the account tab and pagination lives in the URL, which makes every filtered view linkable and back-button safe. User-facing brand copy is not scattered through components: \code{frontend/src/lib/brand.ts} exposes one \code{BRAND} object backed by \code{VITE_BRAND_*} overrides, and the backend mirrors the same boundary in \code{BrandProperties} (\code{app.brand.*}). Renaming the store therefore touches configuration, not code. Authentication is not client-managed at all: no token is stored in JavaScript, and every request sends \code{credentials: 'include'} so the \code{HttpOnly} cookie travels with it.
+
+\subsubsection{External Provider Adapters}
+
+Every external dependency is a port with interchangeable implementations. Figure~\ref{fig:pkg_adapters} shows the five ports and their adapters; Table~\ref{tab:adapters} records the contract and the selection mechanism.
+
+\reportfigure[\linewidth]{figures/design/pkg_adapters.png}{Adapter ports, implementations and external providers}{fig:pkg_adapters}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Adapter ports, implementations and contracts} \label{tab:adapters}
+\begin{tabularx}{\textwidth}{L{4.0cm} L{3.5cm} L{2.4cm} Y}
+\toprule
+\headrow{Port} & \headrow{Implementations} & \headrow{Selected by} & \headrow{Contract and failure semantics} \\
+\midrule
+\codeb{AiTryOnAdapter} & \codeb{MockAiTryOnAdapter}, \codeb{HttpAiTryOnAdapter}, \codeb{SdCppAiTryOnAdapter} & \codeb{app.ai.provider} (\codeb{mock} default, \codeb{http}, \codeb{sd-cpp}) & \codeb{providerName()} and \codeb{generate(TryOnRequest)}. Returns a JPEG/PNG, provider name, latency and estimated cost, or throws \codeb{TryOnProviderException} / \codeb{TryOnTimeoutException}. The mock composes a deterministic 800$\times$1000 preview and throws on filenames containing \codeb{fail} or \codeb{timeout}; the \code{sd-cpp} adapter posts a multipart request to a local \code{sd-server} under a one-request GPU semaphore and maps HTTP failures and timeouts. \\
+\codeb{PaymentGatewayAdapter} & \codeb{MockPaymentAdapter}, \codeb{VnPaySandboxAdapter} & \codeb{app.payment.provider} & \codeb{provider()}, \codeb{initialize(PaymentInitCommand)}, \codeb{verifyCallback(Map)}. The VNPay implementation signs with HMAC-SHA512 and the service additionally compares the callback amount with the stored amount. \\
+\codeb{StorageAdapter} & \codeb{S3StorageAdapter}, \codeb{InMemoryStorageAdapter} & Bean profile / test configuration & \codeb{putObject}, \codeb{getObject}, \codeb{deleteObject}, \codeb{exists}, \codeb{providerName}. The S3 implementation forces path-style access for local endpoints and creates the bucket on startup if it is missing. \\
+\codeb{SmsOtpAdapter} & \codeb{MockSmsOtpAdapter} & \codeb{app.otp.provider} & Sends a six-digit code and optionally returns a development code. In mock mode the API echoes \codeb{devOtpCode} and the universal code \codeb{123456} is accepted. \\
+\codeb{DeliveryAdapter} & \codeb{ManualDeliveryAdapter} & Bean configuration & Declared port for carrier integration. It has no production call site yet: shipping persists carrier and tracking data directly on the order, and the adapter is retained as the integration seam. \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+\subsubsection{API Conventions and Cross-Cutting Design}
+\label{sec:api-conventions}
+
+All endpoints are versioned under \apipath{/api/v1}, exchange JSON in UTF-8, and use multipart only for the portrait upload. Lists that can grow are paged with a \code{PageResponse} envelope containing the content, page, size, total elements and total pages; small bounded lists (offers, VIP tiers, configuration) are returned as plain arrays. Errors share one envelope, \code{{status, code, message, details}}, where \code{code} is a stable machine-readable string and \code{details} maps field names to validation messages. Table~\ref{tab:error-model} records the exception-to-status mapping.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Exception-to-status mapping in the global handler} \label{tab:error-model}
+\begin{tabularx}{\textwidth}{L{5.2cm} C{1.2cm} L{4.1cm} Y}
+\toprule
+\headrow{Exception} & \headrow{Status} & \headrow{Typical code} & \headrow{When it is raised} \\
+\midrule
+\code{BadRequestException} & 400 & \code{CONSENT_REQUIRED}, \code{PROMOTION_INVALID}, \code{NO_CREDITS} & A well-formed request violates a business precondition. \\
+\code{UnauthorizedException} & 401 & \code{UNAUTHORIZED} & Missing, invalid or expired session. \\
+\code{ForbiddenException} & 403 & \code{FORBIDDEN} & Authenticated but not permitted, including self-review of an approval. \\
+\code{NotFoundException} & 404 & \code{NOT_FOUND} & Entity missing, or deliberately hidden from the caller (ownership failure). \\
+\code{ConflictException} & 409 & \code{INVALID_TRANSITION}, \code{RETURN_EXISTS} & State conflict or uniqueness violation. \\
+\codeb{InsufficientStockException} & 409 & \code{INSUFFICIENT_STOCK} & A conditional stock update affected zero rows. \\
+\code{RateLimitException} & 429 & \code{RATE_LIMITED} & A sliding-window limit was exceeded; the response adds \code{Retry-After}. \\
+Method-argument and validation errors & 400 & \code{VALIDATION_FAILED} & Jakarta Validation rejected a request field. \\
+Any other exception & 500 & \code{INTERNAL_ERROR} & Unexpected failure; the message is generic and the detail is logged. \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+Authorisation is applied twice: coarse request matchers in the security configuration and, where the rule is narrower than the URL group, a method annotation. Table~\ref{tab:rbac} records the effective matrix for the endpoint groups, which is what the interface and the approval rules rely on.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Effective role-based access matrix} \label{tab:rbac}
+\begin{tabularx}{\textwidth}{L{5.0cm} C{1.1cm} C{1.35cm} C{1.05cm} C{1.45cm} Y}
+\toprule
+\headrow{Endpoint group} & \headrow{Guest} & \headrow{Cus\-tomer} & \headrow{Staff} & \headrow{Mgr/\allowbreak Admin} & \headrow{Notes} \\
+\midrule
+\codeb{/auth/register|login|logout|otp/*} & Yes & Yes & Yes & Yes & Public by design. \\
+\code{GET /products/**}, \apipath{/media/public/**} & Yes & Yes & Yes & Yes & Catalogue is public. \\
+\code{POST /orders/checkout}, \code{GET /orders/track} & Yes & Yes & Yes & Yes & Guest checkout and public tracking. \\
+\apipath{/credits/offers}, \apipath{/promotions/active}, \apipath{/referrals/track} & Yes & Yes & Yes & Yes & Read-only or attribution. \\
+\apipath{/webhooks/**}, \apipath{/payments/mock/**} & Yes & Yes & Yes & Yes & Public path, but gated by signature or provider mode inside the service. \\
+\apipath{/auth/me}, \apipath{/orders/my}, \apipath{/credits/balance}, \apipath{/tryon/**}, \apipath{/privacy/**} & No & Yes & Yes & Yes & Any authenticated principal. \\
+\apipath{/admin/orders}, \apipath{/admin/products}, \apipath{/admin/inventory}, \apipath{/admin/returns}, \apipath{/admin/promotions} & No & No & Yes & Yes & Staff operate; price and promotion effects are approval-gated. \\
+\apipath{/admin/credits} & No & No & Yes & Yes & Staff and above may request a credit adjustment; the API creates a \code{CREDIT_ADJUSTMENT} approval request, and the only UI trigger is mounted in the Administrator's Users screen. \\
+\apipath{/admin/approvals}, \apipath{/admin/reports/**}, \code{PUT /admin/vip-tiers} & No & No & No & Yes & Manager or administrator only. \\
+\apipath{/admin/users/**}, \apipath{/admin/configs/**} & No & No & No & Admin only & Administrator only. \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+Rate limiting is applied in two layers. A servlet filter limits five POST endpoints per client IP before authentication, which protects the application from unauthenticated floods; the services additionally limit per-phone and per-user actions, which is what stops a single account from exhausting the free allowance. Table~\ref{tab:rate-limits} lists the windows exactly as implemented.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Rate-limit buckets, limits and windows} \label{tab:rate-limits}
+\begin{tabularx}{\textwidth}{L{5.1cm} C{2.0cm} C{1.9cm} Y}
+\toprule
+\headrow{Bucket} & \headrow{Limit} & \headrow{Window} & \headrow{Key} \\
+\midrule
+OTP send (filter) & 12 & 5 min & Client IP \\
+OTP verify (filter) & 20 & 5 min & Client IP \\
+Login (filter) & 10 & 5 min & Client IP \\
+Checkout (filter) & 20 & 1 h & Client IP \\
+Try-on generate (filter) & 20 & 1 h & Client IP \\
+OTP send (service) & 5 & 10 min & Phone and user \\
+OTP verify (service) & 10 & 10 min & Phone \\
+Try-on generate (service) & 10 & 1 h & User \\
+\bottomrule
+\end{tabularx}
+
+\end{table}
+
+\input{chapters/chapter4_classes.tex}
+\input{chapters/chapter4_data.tex}
+\input{chapters/chapter4_ui.tex}

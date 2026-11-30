@@ -1,0 +1,51 @@
+@startuml uc17_business_reports
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#F4ECF7|Manager / Administrator|
+start
+:Open Analytics and Reports;
+:Choose the window
+(7, 30 or 90 days);
+
+|#E8F8F5|Reporting Service|
+:Aggregate paid orders:
+revenue, paid and cancelled
+orders and units sold;
+:Read stock on hand and
+compute turnover as units
+sold over stock;
+:Count try-on sessions and
+the success rate;
+:Sum the AI cost and compare
+it with the 40% revenue
+threshold to raise the alert;
+:Build the daily revenue
+series and the top products;
+
+|#F4ECF7|Manager / Administrator|
+:Read the KPI cards, the
+daily revenue chart and the
+top-product table;
+if (Export the window?) then (yes)
+  |#E8F8F5|Reporting Service|
+  :Render the CSV export with a
+  summary row and one row
+  per day (no other format);
+  |#F4ECF7|Manager / Administrator|
+  :Download the CSV file;
+endif
+stop
+@enduml
