@@ -4,7 +4,7 @@
 \section{Analysis}
 \label{ch:analysis}
 
-This chapter analyses the behaviour of the Online Clothing Store System. It fixes the actors and their boundaries, inventories all 19 functional use cases and traces them to requirements, models the use-case relationships and subsystem boundaries, specifies the critical use cases in structured form, and then formalises process dynamics through swimlane activity diagrams and sequence diagrams. Every model in this chapter is grounded in the implemented REST endpoints, services, repositories and adapters documented in Chapter~\ref{ch:design}; a diagram that could not be verified against the code was either corrected or explicitly marked as out of scope.
+This chapter analyses the behaviour of the Online Clothing Store System. It fixes the actors and their boundaries, inventories all 19 functional use cases and traces them to requirements, models the use-case relationships and subsystem boundaries, specifies the critical use cases in structured form, and then formalises process dynamics through swimlane activity diagrams and sequence diagrams. Every model in this chapter specifies target behaviour aligned with the REST endpoints, services, repositories and adapters designed in Chapter~\ref{ch:design}; the analysis therefore fixes the behaviour that the implementation phase must realise.
 
 \subsection{Actors and Responsibilities}
 \label{sec:analysis-actors}
@@ -38,7 +38,7 @@ Manager & Approve or reject refunds, manual stock adjustments, price changes, pr
 \addlinespace
 Administrator & Manage users, roles and operational system parameters. Holds manager permissions and additionally owns the user, configuration and report endpoints. Inherits Manager. \\
 \addlinespace
-Payment Gateway & Authorise and confirm online payments and return an authenticated transaction reference. The store never stores raw card credentials; the mock provider and the VNPay sandbox implement the same adapter contract. \\
+Payment Gateway & Authorise and confirm online payments and return an authenticated transaction reference. The store never stores raw card credentials; the mock provider and the VNPay sandbox conform to the same adapter contract. \\
 \addlinespace
 AI Try-On Service & Generate a single-garment visualisation through the provider adapter. A deterministic mock is used in development and automated tests; a live HTTP provider can be selected by configuration. \\
 \addlinespace
@@ -134,7 +134,7 @@ Figure~\ref{fig:tryon_uc} expands the try-on and billing boundary: consent recor
 \subsection{Detailed Use-Case Specifications}
 \label{sec:detailed-uc}
 
-The eight use cases below carry the highest security, financial or data-integrity risk, so they are specified in structured form (Tables~\ref{tab:uc04}--\ref{tab:uc15}). Each specification was verified against the implemented flow; where the implementation is stricter than the original plan, the specification follows the implementation.
+The eight use cases below carry the highest security, financial or data-integrity risk, so they are specified in structured form (Tables~\ref{tab:uc04}--\ref{tab:uc15}). Each specification states the target behaviour that the design in Chapter~\ref{ch:design} must realise; where the design is stricter than the original plan, the specification follows the designed behaviour.
 
 \subsubsection{UC-04: Register and Verify Phone OTP}
 
@@ -518,7 +518,7 @@ Traceability & FR-18; NFR-03. \\
 \subsection{Activity and Swimlane Diagrams}
 \label{sec:activity}
 
-The nineteen activity diagrams below model the process view of each use case. Each diagram is a swimlane activity diagram in which the lanes are the actors and internal components that own the work. The diagrams deliberately show the implemented control flow, including the corrections that distinguish the implementation from the first draft of the analysis: a password-only login that is separate from OTP registration, gateway-settled confirmation for online payments with staff confirmation reserved for cash on delivery, per-SKU stock intake, and operational configuration instead of secret configuration.
+The nineteen activity diagrams below model the process view of each use case. Each diagram is a swimlane activity diagram in which the lanes are the actors and internal components that own the work. The diagrams deliberately show the target control flow and the design decisions that distinguish it: a password-only login that is separate from OTP registration, gateway-settled confirmation for online payments with staff confirmation reserved for cash on delivery, per-SKU stock intake, and operational configuration instead of secret configuration.
 
 \subsubsection{Customer and Storefront Subsystem (UC-01 to UC-07 and UC-19)}
 
@@ -553,7 +553,7 @@ Figure~\ref{fig:swimlane_uc06} illustrates the multi-party checkout flow. The cu
 \reportfigure[\linewidth]{figures/activity/uc06_checkout.png}{Swimlane activity diagram: UC-06 checkout and place order}{fig:swimlane_uc06}
 
 \paragraph{UC-07: Track Order Status}
-Figure~\ref{fig:swimlane_uc07} shows the two tracking modes: authenticated order history and public tracking by order code plus recipient phone, with personal data masked in the public response. There is no live carrier milestone query: the tracking view renders the stored order status together with the carrier and tracking number that staff recorded at shipment.
+Figure~\ref{fig:swimlane_uc07} shows the two tracking modes: authenticated order history and public tracking by order code plus recipient phone, with personal data masked in the public response. The Release 1 design does not include a live carrier milestone query: the tracking view renders the stored order status together with the carrier and tracking number that staff recorded at shipment.
 
 \reportfigure[\linewidth]{figures/activity/uc07_track_order.png}{Swimlane activity diagram: UC-07 track order status}{fig:swimlane_uc07}
 
@@ -587,7 +587,7 @@ Figure~\ref{fig:swimlane_uc11} distinguishes the two authoring paths: staff may 
 \reportfigure[\linewidth]{figures/activity/uc11_manage_products.png}{Swimlane activity diagram: UC-11 manage products and variants}{fig:swimlane_uc11}
 
 \paragraph{UC-12: Receive Stock and Record Inventory Movement}
-Figure~\ref{fig:swimlane_uc12} models stock intake per SKU against a supplier or batch reference. The received quantity is added to physical stock and an \code{INTAKE} movement is written in the same transaction; there is no purchase-order document and no barcode printing in the implemented system.
+Figure~\ref{fig:swimlane_uc12} models stock intake per SKU against a supplier or batch reference. The received quantity is added to physical stock and an \code{INTAKE} movement is written in the same transaction; the Release 1 design excludes purchase-order documents and barcode printing.
 
 \reportfigure[\linewidth]{figures/activity/uc12_receive_stock.png}{Swimlane activity diagram: UC-12 receive stock and record inventory movement}{fig:swimlane_uc12}
 
@@ -612,7 +612,7 @@ Figure~\ref{fig:swimlane_uc16} illustrates VIP threshold editing (Standard 0\%, 
 \reportfigure[\linewidth]{figures/activity/uc16_vip_promotions.png}{Swimlane activity diagram: UC-16 manage VIP tiers and store promotions}{fig:swimlane_uc16}
 
 \paragraph{UC-17: Review Business and Analytical Reports}
-Figure~\ref{fig:swimlane_uc17} shows the reporting query and the CSV export. The report aggregates paid revenue, paid orders, units sold, stock, turnover, try-on sessions, success rate, AI cost and the AI-cost-to-credit-revenue ratio, and raises the alert when estimated AI cost exceeds 40\% of effective credit revenue; there is no spreadsheet export format.
+Figure~\ref{fig:swimlane_uc17} shows the reporting query and the CSV export. The report aggregates paid revenue, paid orders, units sold, stock, turnover, try-on sessions, success rate, AI cost and the AI-cost-to-credit-revenue ratio, and raises the alert when estimated AI cost exceeds 40\% of effective credit revenue; Release 1 specifies CSV export only.
 
 \reportfigure[0.92\linewidth]{figures/activity/uc17_business_reports.png}{Swimlane activity diagram: UC-17 review business and analytical reports}{fig:swimlane_uc17}
 
@@ -624,7 +624,7 @@ Figure~\ref{fig:swimlane_uc18} distinguishes account administration from operati
 \subsection{Sequence Diagrams}
 \label{sec:sequence}
 
-The sequence diagrams below add the object-interaction view that the activity diagrams cannot show. Each diagram is modelled as a real round trip: a React page calls the typed API client, the API client calls a Spring REST controller, the controller delegates to a transactional service, and the service interacts with a repository or an external adapter. Participants are named after the implemented classes and files, and messages name the real methods and endpoints, so every diagram can be traced to the code described in Chapter~\ref{ch:design}. Five flows are long enough that a single page would shrink the type below a readable size; they are presented as numbered continuation parts, with identical participants and a note marking where the flow resumes.
+The sequence diagrams below add the object-interaction view that the activity diagrams cannot show. Each diagram is modelled as a concrete round trip: a React page calls the typed API client, the API client calls a Spring REST controller, the controller delegates to a transactional service, and the service interacts with a repository or an external adapter. Participants are named after the designed classes and files, and messages name the specified methods and endpoints, so every diagram traces to the class and interface specifications in Chapter~\ref{ch:design}. Five flows are long enough that a single page would shrink the type below a readable size; they are presented as numbered continuation parts, with identical participants and a note marking where the flow resumes.
 
 \subsubsection{UC-04: Register and Verify Phone OTP}
 
@@ -636,7 +636,7 @@ Figures~\ref{fig:seq_uc04a} and~\ref{fig:seq_uc04b} show the registration path i
 
 \subsubsection{UC-05: Log In and Log Out}
 
-Figure~\ref{fig:seq_uc05} shows the login and logout round trip. The password is verified against the BCrypt hash, a JWT is issued and attached as an \texttt{HttpOnly}, \texttt{SameSite=Lax} cookie, and the client redirects by role; logout clears that cookie. No OTP participates in this flow.
+Figure~\ref{fig:seq_uc05} shows the login and logout round trip. The password is checked against the BCrypt hash, a JWT is issued and attached as an \texttt{HttpOnly}, \texttt{SameSite=Lax} cookie, and the client redirects by role; logout clears that cookie. No OTP participates in this flow.
 
 \seqfigure[\linewidth]{figures/sequence/seq_uc05_login.png}{Sequence diagram: UC-05 log in, session cookie issuance and log out}{fig:seq_uc05}
 
@@ -688,7 +688,7 @@ Figure~\ref{fig:seq_uc15} shows how a sensitive request becomes a pending approv
 \subsection{Key Business Rules and Non-Functional Constraints}
 \label{sec:analysis-rules}
 
-Table~\ref{tab:analysis_rules} consolidates the operational policies that cut across use cases. Each rule is implemented in a named component, and the component is what Chapter~\ref{ch:design} specifies. The AI cost guardrail is deliberately expressed against effective credit revenue rather than clothing-order revenue, because try-on is a metered add-on whose cost must be recovered by the offer that funds it.
+Table~\ref{tab:analysis_rules} consolidates the operational policies that cut across use cases. Each rule is assigned to a named component, and the component is what Chapter~\ref{ch:design} specifies. The AI cost guardrail is deliberately expressed against effective credit revenue rather than clothing-order revenue, because try-on is a metered add-on whose cost must be recovered by the offer that funds it.
 
 \begin{table}[H]
 \centering
@@ -696,9 +696,9 @@ Table~\ref{tab:analysis_rules} consolidates the operational policies that cut ac
 \caption{Key business rules and non-functional constraints} \label{tab:analysis_rules}
 \begin{tabularx}{\textwidth}{L{3.6cm}Y}
 \toprule
-\headrow{Rule area} & \headrow{Requirement and implementing component} \\
+\headrow{Rule area} & \headrow{Requirement and responsible component} \\
 \midrule
-Inventory reservation & Reserved stock is held for \codeb{reservation\_hold\_minutes} (default 120) counted only inside the configured operating window. Holds placed near or after closing carry the remaining duration into the next window. Cash-on-delivery orders wait for staff confirmation; gateway-settled orders are confirmed by their callback. Implemented by the operating-hours calculator and the conditional repository update, released by the expiry job. \\
+Inventory reservation & Reserved stock is held for \codeb{reservation\_hold\_minutes} (default 120) counted only inside the configured operating window. Holds placed near or after closing carry the remaining duration into the next window. Cash-on-delivery orders wait for staff confirmation; gateway-settled orders are confirmed by their callback. Specified through the operating-hours calculator and the conditional repository update, and released by the expiry job. \\
 \addlinespace
 Order status sequence & The lifecycle is strictly linear: \texttt{NEW} $\rightarrow$ \texttt{CONFIRMED} $\rightarrow$ \texttt{PREPARING} $\rightarrow$ \texttt{SHIPPED} $\rightarrow$ \texttt{COMPLETED}, with \texttt{CANCELLED} and \texttt{EXPIRED} as terminal states. Each transition is guarded by an expected-predecessor check under a pessimistic lock. \\
 \addlinespace
@@ -714,7 +714,7 @@ Managerial authorisation & Role-based access control at three levels: request ma
 \addlinespace
 System resilience & AI latency or outage never blocks browsing, cart or checkout. The adapter call is bounded at 90 seconds and a failure returns to the customer without consuming a credit. \\
 \addlinespace
-Consistency and performance & Catalogue and variant queries target p95 below two seconds. Inventory reservations, payment effects and credit grants execute inside ACID transactions, and concurrency is verified by an $N=20$ test. \\
+Consistency and performance & Catalogue and variant queries target p95 below two seconds. Inventory reservations, payment effects and credit grants execute inside ACID transactions, and concurrency is validated by a planned $N=20$ test. \\
 \addlinespace
 Integration boundaries & AI try-on, payment gateway, object storage, SMS and delivery are isolated behind adapter interfaces, so a provider can be replaced by configuration without changing domain logic. \\
 \bottomrule
@@ -729,8 +729,8 @@ The following operational hypotheses remain to be validated during the pilot. Th
 
 \begin{enumerate}
     \item \textbf{Willingness to pay.} The hypothesis that busy working adults value virtual try-on enough to buy credit packs is evaluated by the 20--30 person survey in Iteration~1 (Appendix~\ref{app:survey}).
-    \item \textbf{Seven-day return window.} The window is implemented as a configuration value with a default of seven days; the final value requires sign-off from the store owner before launch.
-    \item \textbf{Recovery after a failed online payment.} The implemented behaviour keeps the order in \texttt{NEW} with a failed payment status until the hold expires. Whether the user interface should offer a direct retry for the same order, or ask the customer to check out again, is still being evaluated.
+    \item \textbf{Seven-day return window.} The window is specified as a configuration value with a default of seven days; the final value requires sign-off from the store owner before launch.
+    \item \textbf{Recovery after a failed online payment.} The specified behaviour keeps the order in \texttt{NEW} with a failed payment status until the hold expires. Whether the user interface should offer a direct retry for the same order, or ask the customer to check out again, is still being evaluated.
     \item \textbf{Automatic versus manual completion.} Carrier integration is optional, so an order becomes \texttt{COMPLETED} through a staff action. Automating completion through carrier webhooks depends on whether a carrier integration is approved.
     \item \textbf{AI unit economics.} The pilot tariff is provisional and is re-checked after the provider spike, using measured cost per successful generation against the rule that AI cost stays within 40\% of effective credit revenue.
     \item \textbf{Monthly plan renewal.} The plan deliberately does not auto-renew. Whether to add renewal, rollover or an annual plan is a post-pilot decision.

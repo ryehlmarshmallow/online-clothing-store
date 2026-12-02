@@ -71,7 +71,7 @@ Facebook Page & Marketing and referral channel only. No authority over order, in
 \subsubsection{Functional Requirements}
 \label{sec:fr}
 
-Table~\ref{tab:fr} lists the 32 functional requirements. Priorities use the MoSCoW scale; the traceability column links each requirement to the use cases of Chapter~\ref{ch:analysis} and to the implemented modules of Chapter~\ref{ch:design}.
+Table~\ref{tab:fr} lists the 32 functional requirements. Priorities use the MoSCoW scale; the traceability column links each requirement to the use cases of Chapter~\ref{ch:analysis} and to the designed modules of Chapter~\ref{ch:design}.
 
 \footnotesize
 \begin{xltabular}{\textwidth}{L{1.35cm} C{1.55cm} Y L{2.5cm}}
@@ -228,11 +228,11 @@ Reservation & Single-statement conditional update (\code{reserved_qty = reserved
 Rate limit and OTP & Servlet filter with an in-memory sliding window; OTP table with a five-minute expiry; mock SMS adapter in development & Removes Redis and SMS cost from development while keeping the same code path as production. \\
 Background jobs & Spring \code{@Scheduled} jobs inside the API process (reservation expiry every 60~s, image retention hourly) & No extra scheduler service to operate; a single-instance deployment is the documented assumption. \\
 Image storage & \code{StorageAdapter} port with one S3-compatible code path: the RustFS container is a local development and demo S3 emulator only, while the pilot and production use native S3 (AWS S3 or Cloudflare R2); private objects are proxied by the API & RustFS exists solely so the local and demo stack is self-contained and never appears in a production topology; switching to a managed native S3 bucket is configuration, not rework, and private customer photos never need a public bucket policy. \\
-AI try-on & \code{AiTryOnAdapter} with deterministic mock, HTTP and local \code{sd-cpp} implementations, each bounded by a 90~s deadline & Stable automated tests and controlled spend; provider substitution does not touch business logic. \\
+AI try-on & \code{AiTryOnAdapter} with deterministic mock, HTTP and optional local \code{sd-cpp} implementations, each bounded by a 90~s deadline & Stable automated tests and controlled spend; provider substitution does not touch business logic. \\
 Payment & Payment-gateway adapter with a mock provider plus a VNPay sandbox implementation that verifies HMAC-SHA512 callbacks & Enough for the pilot; production merchant onboarding is deferred without changing the domain model. \\
 Admin UI & shadcn/ui components on Tailwind CSS~4 & Reduces implementation time for the many forms and tables the back office needs. \\
 API documentation & SpringDoc OpenAPI (Swagger UI) & The REST contract can be reviewed without reading controllers. \\
-Testing & JUnit~5 + Spring Boot Test + Testcontainers for the API, Vitest for frontend units, Playwright for end-to-end flows and report screenshots & Covers the real risks (inventory concurrency, callback idempotency, try-on failure isolation) rather than line coverage. \\
+Testing & JUnit~5 + Spring Boot Test + Testcontainers for the API, Vitest for frontend units, Playwright for end-to-end flows & Covers the principal risks (inventory concurrency, callback idempotency, try-on failure isolation) rather than line coverage. \\
 Deployment & Docker Compose for the local and demo stack (database, RustFS S3 emulator, API, Nginx-served SPA); a production compose file that omits the emulator and connects to native S3 & No separate staging environment; the production file fails fast when secrets are missing and contains no emulator or other development-only service. \\
 \end{xltabular}
 \endgroup
@@ -263,7 +263,7 @@ Inventory reservation & $N=20$ concurrent requests on one variant produce no neg
 
 The assumed fulfilment window is 09:00--21:00 daily. Reservation rules use operating hours so that orders placed late are not released while staff are unavailable. Staff training focuses on cash-on-delivery order confirmation, return inspection, stock-adjustment requests, refund and credit escalation, and the privacy handling of customer images.
 
-The initial after-sales policy assumption is an exchange or refund request within 7 days after completion, an item-condition check by staff, and refund approval by a manager. This policy must be validated by the store owner before launch; it is implemented as a configuration value rather than a hard-coded constant so that the policy can change without a release.
+The initial after-sales policy assumption is an exchange or refund request within 7 days after completion, an item-condition check by staff, and refund approval by a manager. This policy must be validated by the store owner before launch; it is specified as a configuration value rather than a hard-coded constant so that the policy can change without a release.
 
 \subsubsection{Economic Feasibility}
 
@@ -313,7 +313,7 @@ The iteration-one survey therefore tests the segment, privacy acceptance and wil
 
 \subsubsection{Schedule Feasibility}
 
-The project duration is 12 weeks. Six members at 10 hours per week give about 720 person-hours. The revised work breakdown is 565 hours, leaving about 155 hours (approximately 22\%) for learning, defects and provider integration changes. Try-on plus credit and billing account for approximately 115 hours. The locked Spring Boot + React monorepo supports that plan for a specific reason: because \code{backend/} and \code{frontend/} are separate folders with a versioned REST contract, the two front-end members can work against mock responses or a running API while the two back-end members implement orders, credits and adapters in parallel, instead of serialising all work behind one full-stack code base.
+The project duration is 12 weeks. Six members at 10 hours per week give about 720 person-hours. The work breakdown is 565 hours, leaving about 155 hours (approximately 22\%) for learning, defects and provider integration changes. Try-on plus credit and billing account for approximately 115 hours. The locked Spring Boot + React monorepo supports that plan for a specific reason: because \code{backend/} and \code{frontend/} are separate folders with a versioned REST contract, the two front-end members can work against mock responses or a local API instance while the two back-end members develop orders, credits and adapters in parallel, instead of serialising all work behind one full-stack code base.
 
 Week~12 remains a controlled pilot and buffer. The stack is locked at the end of Week~1, and the baseline is confirmed at the end of Week~2 after the three technical spikes. Testing remains embedded in every iteration rather than deferred to the end.
 
@@ -413,7 +413,7 @@ Pilot & Week 12 & All; M1 and M6 lead & Controlled 20--30 user pilot, sandbox pa
 \endhead
 \bottomrule
 \endfoot
-R1 & All-in try-on cost exceeds 40\% of effective revenue per credit & High & High & Log actual cost; provider spending cap; commercial gate; adjust provider, quota or price before launch. & M4/M5 \\
+R1 & All-in try-on cost exceeds 40\% of effective revenue per credit & High & High & Log measured cost; provider spending cap; commercial gate; adjust provider, quota or price before launch. & M4/M5 \\
 R2 & Try-on quality does not reduce uncertainty & Medium & High & User survey and pilot; one-garment scope; clear disclaimer; keep the normal shopping flow. & M1/M5 \\
 R3 & Abuse of the three free tries & Medium & Medium & Verified phone, application rate limits, one grant per account/phone, anomaly logs. & M4/M6 \\
 R4 & Customer photo exposure & Medium & High & Short retention, private bucket, authenticated proxy, deletion job, access logs. & M5/M6 \\
@@ -434,12 +434,12 @@ R11 & Technology learning curve slows delivery & Medium & Medium & Week-1 skill 
 \begin{itemize}
     \item \textbf{Source control and CI.} GitHub; GitHub Actions runs lint and unit/integration tests on pull requests.
     \item \textbf{Task tracking.} GitHub Projects with an iteration backlog, an owner and acceptance status per item.
-    \item \textbf{UI prototyping.} Figma for exploration; implementation uses shadcn/ui components on Tailwind CSS for both the storefront and the management interface.
+    \item \textbf{UI prototyping.} Figma for exploration; the implementation phase will use shadcn/ui components on Tailwind CSS for both the storefront and the management interface.
     \item \textbf{System and UML diagrams.} PlantUML, with every source file stored in \apipath{report/plantuml/} and rendered by a small build script. The same tool produces the use-case, activity, sequence, class, package and entity-relationship diagrams, so the report and the source can be regenerated together. diagrams.net is not used for the final artefacts.
     \item \textbf{Database design and administration.} PostgreSQL with Spring Data JPA/Hibernate; schema inspection through pgAdmin or the IDE database tools. There is no separate migration tool in the first release, so the entity classes are the reviewed schema.
     \item \textbf{API documentation.} SpringDoc OpenAPI, exposing \apipath{/v3/api-docs} and Swagger UI in non-production profiles.
-    \item \textbf{Automated testing.} JUnit~5 with Spring Boot Test and Testcontainers for backend unit, integration, $N=20$ concurrent-reservation and idempotency tests; Vitest for frontend unit tests; Playwright for end-to-end flows. The Playwright capture script in \apipath{report/scripts/} is versioned so the report screenshots can be reproduced whenever the UI changes.
-    \item \textbf{Deployment and external services.} Docker Compose for development and the demo (PostgreSQL, the RustFS S3 emulator, API, Nginx-served SPA) and a production compose file that omits the emulator and connects to native S3 (AWS S3 or Cloudflare R2). RustFS is a development and demo convenience only and is absent from every production topology. AI, OTP and payment use adapters with deterministic mocks in development, and the VNPay sandbox for the payment spike.
+    \item \textbf{Automated testing.} JUnit~5 with Spring Boot Test and Testcontainers for backend unit, integration, $N=20$ concurrent-reservation and idempotency tests; Vitest for frontend unit tests; Playwright for end-to-end flows. These are the planned QA tools for the implementation phase described in Chapter~\ref{ch:design}.
+    \item \textbf{Deployment and external services.} Docker Compose for development and demonstration (PostgreSQL, the RustFS S3 emulator, API, Nginx-served SPA) and a production compose file that omits the emulator and connects to native S3 (AWS S3 or Cloudflare R2). RustFS is a development and demonstration convenience only and is absent from every production topology. AI, OTP and payment use adapters with deterministic mocks in development, and the VNPay sandbox for the payment spike.
     \item \textbf{Risk-focused checks.} A concurrent-reservation test and duplicate-callback tests are mandatory deliverables; k6 and OWASP ZAP remain optional Could checks.
 \end{itemize}
 \par}

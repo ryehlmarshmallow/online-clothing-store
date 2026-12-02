@@ -1,0 +1,98 @@
+@startuml class_services_b
+' Panel (b): checkout, payments, returns and reporting.
+' The 17 controllers, 17 services, 8 of the 17 repositories and 5 adapter ports are
+' partitioned into three edge-disjoint slices: every bean appears in exactly one panel.
+' Solid: controller -> service. Dashed: service -> repository. Dotted: service -> adapter port.
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 10
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam nodesep 8
+skinparam ranksep 26
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam classStereotypeFontSize 9
+skinparam classStereotypeFontStyle plain
+skinparam classStereotypeFontColor #475569
+skinparam noteBackgroundColor #F8FAFC
+skinparam noteBorderColor #334155
+skinparam noteFontColor #334155
+skinparam noteFontSize 9
+
+<style>
+rectangle {
+  LineColor #334155
+  LineThickness 0.75
+  LineStyle 4-2
+  BackgroundColor #F8FAFC
+  FontColor #1E293B
+  FontSize 11
+}
+class {
+  LineColor #334155
+  LineThickness 1.2
+  BackgroundColor #F1F5F9
+  FontColor #1E293B
+  FontSize 11
+}
+</style>
+
+hide circle
+hide empty members
+
+rectangle "controller.admin" as c_admin {
+  class AdminReportController
+  class AdminReturnController
+  class AdminOrderController
+}
+
+rectangle "controller.storefront" as c_store {
+  class OrderController
+  class CreditController
+}
+
+rectangle "controller.webhook" as c_hook {
+  class PaymentWebhookController
+}
+
+rectangle "service" as svc {
+  class ReportService
+  class ReturnService
+  class OrderService
+  class CreditService
+  class PaymentService
+}
+
+rectangle "repository (Spring Data JPA)" as repo {
+  class OrderRepository <<interface>>
+  class CreditLedgerRepository <<interface>>
+  class PaymentTransactionRepository <<interface>>
+}
+
+rectangle "adapter ports" as ports {
+  class DeliveryAdapter <<interface>>
+  class PaymentGatewayAdapter <<interface>>
+}
+
+AdminReportController -[#334155]-> ReportService
+AdminReturnController -[#334155]-> ReturnService
+AdminOrderController -[#334155]-> OrderService
+OrderController -[#334155]-> ReturnService
+OrderController -[#334155]-> OrderService
+CreditController -[#334155]-> CreditService
+CreditController -[#334155]-> PaymentService
+PaymentWebhookController -[#334155]-> PaymentService
+
+ReportService -[#475569,dashed]-> OrderRepository
+ReturnService -[#475569,dashed]-> OrderRepository
+OrderService -[#475569,dashed]-> OrderRepository
+CreditService -[#475569,dashed]-> CreditLedgerRepository
+PaymentService -[#475569,dashed]-> PaymentTransactionRepository
+
+OrderService -[#475569,dotted]-> DeliveryAdapter
+PaymentService -[#475569,dotted]-> PaymentGatewayAdapter
+@enduml

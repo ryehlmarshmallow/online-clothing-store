@@ -1,5 +1,7 @@
 # Sequence diagrams — 12 figures (UC-04 a/b1/b2, UC-05 a/b, UC-07 a/b, UC-08, UC-12 a/b, UC-13, UC-14)
 
+> **Internal working note.** This file records source-level inventories, capture mechanics or diagram build data for the report team. It is not report content: the report is a pre-implementation design specification, and report prose must not cite these counts, test results or capture details. See `report/README.md` for the Report Editorial Contract.
+
 Sources: `report/plantuml/sequence/*.puml` · Figures: `report/figures/sequence/*.png`
 
 ```bash

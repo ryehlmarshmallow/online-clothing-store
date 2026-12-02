@@ -1,5 +1,7 @@
 # Canonical 19 use-case mapping (AUTHORITATIVE — read-only for workers)
 
+> **Internal working note.** This file records source-level inventories, capture mechanics or diagram build data for the report team. It is not report content: the report is a pre-implementation design specification, and report prose must not cite these counts, test results or capture details. See `report/README.md` for the Report Editorial Contract.
+
 Every `.puml` name, `.tex` section title, table, caption and cross-reference must use this
 table. The old `UC-04` is split into `UC-04` (register/OTP) and `UC-05` (log in/out) so that
 multiple roles never draw an association straight into Login; the login use case is reached

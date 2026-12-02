@@ -1,5 +1,7 @@
 # Design diagrams — inventory (Chapter 4)
 
+> **Internal working note.** This file records source-level inventories, capture mechanics or diagram build data for the report team. It is not report content: the report is a pre-implementation design specification, and report prose must not cite these counts, test results or capture details. See `report/README.md` for the Report Editorial Contract.
+
 All figures derived from the implemented source, not from the architecture document alone.
 PlantUML sources: `report/plantuml/design/`; PNG renders: `report/figures/design/`
 (200 dpi, Arial, no `title`, ASCII only).
@@ -22,8 +24,12 @@ width 6.6 in (height limit 9.2 in) and landscape 9.7 × 6.4 in.
 | | | | | | | | Shows `TryOnSession → CreditLedgerEntry` (`creditLedgerId`), `TryOnSession → ConsentRecord`, polymorphic `targetType/targetId`; `CreditLedgerEntry` is marked «append-only». |
 | 6 | `class_domain_governance.puml` | `class_domain_governance.png` | 1396 × 1239 | 1.13 | portrait, `width=0.85\textwidth` | 12.3 | Returns/approvals/config entities: `ReturnCase`, `ApprovalRequest`, `Promotion`, `VipTierConfig`, `SystemConfig` (+ `Order` reference). |
 | | | | | | | | `ReturnCase → Order` physical FK; `ApprovalRequest` polymorphic target note; `VipTierConfig` enum PK; `SystemConfig` key-value; promotion `@Check` and `PENDING_APPROVAL` default. |
-| 7 | `class_services.puml` | `class_services.png` | 1914 × 2571 | 0.74 | portrait, full `\textwidth` | 9.0 | Module/service diagram with package frames: 17 controllers → 17 services → repositories → adapter ports. |
-| | | | | | | | Controllers `Auth/Product/Order/Credit/TryOn/Privacy/PaymentWebhook` and the ten `Admin*` controllers; services `AuthService … MediaService`; one endpoint-driving method per class; repository frame plus a legend listing the nine undrawn interfaces. |
+| 7a | `class_services_a.puml` | `class_services_a.png` | 1186 × 797 (1266 × 877 with border) | 1.49 | portrait, `width=0.92\linewidth` in Figure 44(a)–(c) | 10.1 | Slice (a) "identity, catalogue and inventory": 16 beans, 15 edges, left-to-right layers. |
+| | | | | | | | Controllers `Auth/Product/AdminUser/AdminCredit/AdminProduct/AdminInventory` → `Auth/Otp/AdminUser/Product/ProductAdmin/InventoryService` → `User/Product/ProductVariantRepository` + `SmsOtpAdapter`. |
+| 7b | `class_services_b.puml` | `class_services_b.png` | 1209 × 893 (1289 × 973 with border) | 1.35 | portrait, `width=0.92\linewidth` in Figure 44(a)–(c) | 10.1 | Slice (b) "checkout, payments, returns and reporting": 16 beans, 15 edges. |
+| | | | | | | | Controllers `Order/Credit/AdminOrder/AdminReturn/AdminReport/PaymentWebhook` → `Order/Return/Report/Credit/PaymentService` → `Order/CreditLedger/PaymentTransactionRepository` + `Delivery/PaymentGatewayAdapter`. |
+| 7c | `class_services_c.puml` | `class_services_c.png` | 1219 × 645 (1299 × 725 with border) | 1.79 | portrait, `width=0.92\linewidth` in Figure 44(a)–(c) | 10.1 | Slice (c) "virtual try-on, media, governance and loyalty": 15 beans, 12 edges. |
+| | | | | | | | Controllers `TryOn/Privacy/AdminApproval/AdminPromotion/AdminConfig` → `TryOn/Media/Approval/Promotion/SystemConfig/LoyaltyService` → `TryOnSession/ApprovalRequestRepository` + `AiTryOn/StorageAdapter`; `LoyaltyService` is drawn with no controller or repository edge. |
 | 8 | `erd_core.puml` | `erd_core.png` | 2466 × 1970 | 1.25 | landscape, `width=0.95\textwidth` | 8.4 | Core ERD: `users`, `products`, `product_variants`, `stock_movements`, `orders`, `order_items` with PK `*`, FK `+`, UQ markers and per-table notes. |
 | | | | | | | | Physical FKs `product_variants.product_id`, `stock_movements.variant_id`, `order_items.order_id`, `order_items.variant_id`; `orders.customer_id` is a logical reference to `users.id`. |
 | 9 | `erd_commerce.puml` | `erd_commerce.png` | 1358 × 2038 | 0.67 | portrait, `width=0.85\textwidth` | 12.6 | Payment/credit/try-on ERD: `payment_transactions`, `credit_offers`, `credit_ledger`, `tryon_sessions`, `consent_records`. |
@@ -43,6 +49,7 @@ width 6.6 in (height limit 9.2 in) and landscape 9.7 × 6.4 in.
 
 | Original request | What was produced | Reason |
 |---|---|---|
+| `class_services.puml` (47 beans, 42 edges) | `class_services_{a,b,c}.puml` | One 1952 × 1952 render printed the method signatures at 5.2 pt and class names at 7.1 pt. The 47 beans form six disjoint connected components, so they were grouped into three edge-disjoint slices (no cross-slice edge, no duplicated bean) and drawn left-to-right without method signatures, which live in Table 34. Each panel now prints at ≈ 10 pt. The superseded source and PNG were deleted so the folder has no ambiguity. |
 | `class_domain_commerce.puml` (10 entities) | `class_domain_payments.puml` + `class_domain_governance.puml` | One 10-class diagram rendered 2399 × 3136 (eff ≈ 6.1 pt at portrait width). Split by cohesion (money/credits/try-on vs returns/approvals/config); both now ≥ 11 pt. The superseded source and PNG were deleted so the folder has no ambiguity. |
 | `erd.puml` (17 tables) | `erd_core.puml` + `erd_commerce.puml` + `erd_governance.puml` | A single 17-table ERD cannot be legible on A4 (the first attempt exceeded 4000 px and 3300 px tall). Three ERDs of 6 / 5 / 5 tables stay ≤ 2466 px and ≥ 8.4 pt. Cross-figure references are stated in each legend: `orders.customer_id → users.id`, `payment_transactions.payer_user_id → users.id`, `credit_ledger.user_id → users.id`, `tryon_sessions.product_id → products.id`, `return_cases.order_id → orders.id`, `payment_transactions.target_id → orders.id (ORDER)`. |
 | — | 4 extra figures (`arch_overview`, `deploy_topology`, `flow_storefront`, `flow_backoffice`) | Requested by the Chapter 4 lead after the initial package/class/ERD set. |

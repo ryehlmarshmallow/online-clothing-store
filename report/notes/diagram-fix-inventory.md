@@ -1,5 +1,7 @@
 # Diagram fix inventory (use case + activity diagrams)
 
+> **Internal working note.** This file records source-level inventories, capture mechanics or diagram build data for the report team. It is not report content: the report is a pre-implementation design specification, and report prose must not cite these counts, test results or capture details. See `report/README.md` for the Report Editorial Contract.
+
 Scope: `report/plantuml/{usecase,activity}/*.puml` and the PNGs in
 `report/figures/{usecase,activity}/`. Sequence, design, UI figures and all `.tex`
 files were left untouched.

@@ -1,5 +1,7 @@
 # Frontend Inventory — Online Clothing Store
 
+> **Internal working note.** This file records source-level inventories, capture mechanics or diagram build data for the report team. It is not report content: the report is a pre-implementation design specification, and report prose must not cite these counts, test results or capture details. See `report/README.md` for the Report Editorial Contract.
+
 Implementation facts extracted from `frontend/src/**` plus the build/deploy configuration files.
 Every statement below is read from source; anything absent is marked **not implemented**.
 Baseline: repository HEAD `667424f`, frontend sources dated 2026-11-27.

@@ -59,6 +59,14 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const DESKTOP_VIEWPORT = { width: 1440, height: 900 };
 const DPR = 2;
 
+// Storefront figures captured at the desktop viewport. A targeted CAPTURE_ONLY run
+// that selects only these names skips the mobile fixtures (orders, returns, try-on,
+// credits, approvals) because the seeded catalogue is all these views need.
+const DESKTOP_STOREFRONT_CAPTURES = new Set([
+  's01-desktop-catalog',
+  's02-desktop-product-detail',
+]);
+
 const PASSWORD = 'Demo@12345';
 const CUSTOMER_EMAIL = 'customer@store.local';
 const CUSTOMER_PHONE = '0901234567';
@@ -822,6 +830,75 @@ async function captureCatalogAndShopping(page) {
   await shot(page, 'm04-checkout');
 }
 
+/* Desktop storefront captures (responsive evidence for Section 4.4.5)        */
+async function captureStorefrontDesktop(page) {
+  step('Storefront (desktop 1440): catalogue grid and sticky product side column');
+
+  const headerHeight = () => page.locator('header').first().evaluate((element) => element.getBoundingClientRect().height);
+
+  // ── s01 catalogue: desktop navigation, expanded filters, four-column grid ──
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await requireCount(page, '#collection a[href^="/products/"]', 12, 'desktop catalogue cards');
+  await settle(page);
+  await requireCount(page, '#collection a[href^="/products/"]', 12, 'desktop catalogue cards after settle');
+  await requireVisible(page, page.getByRole('navigation', { name: 'Primary' }), 'desktop primary navigation');
+  await requireVisible(page, page.locator('#collection aside'), 'desktop filter rail');
+
+  // The filter toggle is a mobile-only control: its absence is the evidence that
+  // filters are expanded in place rather than hidden behind a drawer.
+  if (await page.getByRole('button', { name: /^Filters/ }).isVisible().catch(() => false)) {
+    throw new Error('desktop catalogue: the mobile filters toggle is still visible at 1440 px');
+  }
+  const columnCount = await page.evaluate(() => {
+    const card = document.querySelector('#collection a[href^="/products/"]');
+    const grid = card?.parentElement;
+    if (!grid) return 0;
+    return getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+  });
+  if (columnCount !== 4) {
+    throw new Error(`desktop catalogue: expected a four-column grid, found ${columnCount}`);
+  }
+  // Keep the sticky header, the collection heading, the filter rail and two rows of
+  // cards in one frame; the gap below the header avoids clipping the trust strip above.
+  const collectionTop = await page.evaluate(() => {
+    const section = document.querySelector('#collection');
+    return section ? section.getBoundingClientRect().top + window.scrollY : 0;
+  });
+  await scrollToY(page, collectionTop - (await headerHeight()) - 8);
+  await shot(page, 's01-desktop-catalog');
+
+  // ── s02 product detail: photography beside the sticky side column ─────────
+  await page.goto('/products/belted-trench-coat', { waitUntil: 'domcontentloaded' });
+  await requireVisible(page, 'h1', 'desktop product title');
+  await settle(page);
+  // The PDP preselects the first in-stock colour; select a size so the actions are live.
+  await page.locator('div.grid.grid-cols-4.gap-2 > button').filter({ hasText: /^S$/ }).click();
+  await page.waitForTimeout(300);
+  await settle(page);
+
+  const sideColumnPosition = await page.evaluate(() => {
+    const title = document.querySelector('h1');
+    const column = title?.parentElement;
+    return column ? getComputedStyle(column).position : 'missing';
+  });
+  if (sideColumnPosition !== 'sticky') {
+    throw new Error(`desktop product detail: side column is ${sideColumnPosition}, expected sticky`);
+  }
+  if (await page.locator('div.fixed.inset-x-0.bottom-0').first().isVisible().catch(() => false)) {
+    throw new Error('desktop product detail: the mobile fixed action bar is still visible at 1440 px');
+  }
+  await requireVisible(page, page.getByRole('button', { name: /^Add to bag$/ }).first(), 'desktop add-to-bag action');
+
+  // Only enough scroll to hide the breadcrumb behind the sticky header and show the
+  // full photograph, the selectors and both actions in the same frame.
+  const gridTop = await page.evaluate(() => {
+    const grid = document.querySelector('.container-page.mt-5');
+    return grid ? grid.getBoundingClientRect().top + window.scrollY : 0;
+  });
+  await scrollToY(page, gridTop - (await headerHeight()) - 24);
+  await shot(page, 's02-desktop-product-detail');
+}
+
 async function captureTryOnAndCredits(page, customerApi, portraitPath) {
   step('Try-on consent, generated preview, credit purchase and ledger');
 
@@ -1137,8 +1214,13 @@ async function main() {
     throw new Error(`Storefront/API not reachable at ${BASE}. Run "docker compose up -d --build" first.`);
   }
 
-  const portraitPath = process.env.TRYON_PORTRAIT_PATH || (await resolvePortraitPath());
-  log(`portrait fixture: ${portraitPath}`);
+  const desktopStorefrontOnly =
+    CAPTURE_ONLY.size > 0 && [...CAPTURE_ONLY].every((name) => DESKTOP_STOREFRONT_CAPTURES.has(name));
+
+  const portraitPath = desktopStorefrontOnly
+    ? null
+    : process.env.TRYON_PORTRAIT_PATH || (await resolvePortraitPath());
+  if (portraitPath) log(`portrait fixture: ${portraitPath}`);
 
   browser = await chromium.launch({ headless: HEADLESS });
   const contexts = [];
@@ -1150,57 +1232,72 @@ async function main() {
   };
 
   try {
-    // ── mobile customer session ────────────────────────────────────────────
-    const mobileContext = await newContext({
-      viewport: MOBILE_VIEWPORT,
-      deviceScaleFactor: DPR,
-      isMobile: true,
-      hasTouch: true,
-    });
-    const mobilePage = await mobileContext.newPage();
-    mobilePage.setDefaultTimeout(25000);
-    await login(mobilePage, CUSTOMER_EMAIL);
-    const customerApi = makeApi(mobileContext);
+    if (desktopStorefrontOnly) {
+      // Targeted re-run: the desktop storefront views need no domain fixtures,
+      // so no orders, try-on sessions or approval requests are created.
+      const desktopContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
+      const desktopPage = await desktopContext.newPage();
+      desktopPage.setDefaultTimeout(25000);
+      await captureStorefrontDesktop(desktopPage);
+    } else {
+      // ── mobile customer session ────────────────────────────────────────────
+      const mobileContext = await newContext({
+        viewport: MOBILE_VIEWPORT,
+        deviceScaleFactor: DPR,
+        isMobile: true,
+        hasTouch: true,
+      });
+      const mobilePage = await mobileContext.newPage();
+      mobilePage.setDefaultTimeout(25000);
+      await login(mobilePage, CUSTOMER_EMAIL);
+      const customerApi = makeApi(mobileContext);
 
-    const orders = await createCustomerFixtures(customerApi);
+      const orders = await createCustomerFixtures(customerApi);
 
-    await captureCatalogAndShopping(mobilePage);
-    await captureTryOnAndCredits(mobilePage, customerApi, portraitPath);
+      await captureCatalogAndShopping(mobilePage);
+      await captureTryOnAndCredits(mobilePage, customerApi, portraitPath);
 
-    // Desktop staff session handles the order lifecycle + approvals before the
-    // back-office screenshots, so every queue is already populated.
-    const staffContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
-    const staffPage = await staffContext.newPage();
-    staffPage.setDefaultTimeout(25000);
-    await login(staffPage, STAFF_EMAIL);
-    const staffApi = makeApi(staffContext);
+      // Desktop staff session handles the order lifecycle + approvals before the
+      // back-office screenshots, so every queue is already populated.
+      const staffContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
+      const staffPage = await staffContext.newPage();
+      staffPage.setDefaultTimeout(25000);
+      await login(staffPage, STAFF_EMAIL);
+      const staffApi = makeApi(staffContext);
 
-    await finishOrderFixtures(staffApi, customerApi, orders);
-    await captureTrackingAndAccount(mobilePage, orders);
+      await finishOrderFixtures(staffApi, customerApi, orders);
+      await captureTrackingAndAccount(mobilePage, orders);
 
-    const managerContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
-    const managerPage = await managerContext.newPage();
-    managerPage.setDefaultTimeout(25000);
-    await login(managerPage, MANAGER_EMAIL);
-    const managerApi = makeApi(managerContext);
-    await createManagerFixtures(managerApi, manifest.data.customerId);
+      // ── desktop storefront (1440 px) for the responsive figures ────────────
+      const storefrontDesktopContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
+      const storefrontDesktopPage = await storefrontDesktopContext.newPage();
+      storefrontDesktopPage.setDefaultTimeout(25000);
+      await captureStorefrontDesktop(storefrontDesktopPage);
 
-    const adminContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
-    const adminPage = await adminContext.newPage();
-    adminPage.setDefaultTimeout(25000);
-    await login(adminPage, ADMIN_EMAIL);
+      const managerContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
+      const managerPage = await managerContext.newPage();
+      managerPage.setDefaultTimeout(25000);
+      await login(managerPage, MANAGER_EMAIL);
+      const managerApi = makeApi(managerContext);
+      await createManagerFixtures(managerApi, manifest.data.customerId);
 
-    // ── desktop back office ────────────────────────────────────────────────
-    await captureAdminOrders(staffPage);
-    await captureAdminProducts(staffPage);
-    await captureAdminInventory(staffPage);
-    await captureAdminReturns(staffPage);
-    await captureManagerScreens(managerPage);
-    await captureAdminSystem(adminPage);
+      const adminContext = await newContext({ viewport: DESKTOP_VIEWPORT, deviceScaleFactor: DPR });
+      const adminPage = await adminContext.newPage();
+      adminPage.setDefaultTimeout(25000);
+      await login(adminPage, ADMIN_EMAIL);
 
-    // ── login/OTP last: the throwaway registration used for the OTP dialog
-    //    would otherwise add an extra row to the users-and-roles figure.
-    await captureLoginAndOtp(browser);
+      // ── desktop back office ────────────────────────────────────────────────
+      await captureAdminOrders(staffPage);
+      await captureAdminProducts(staffPage);
+      await captureAdminInventory(staffPage);
+      await captureAdminReturns(staffPage);
+      await captureManagerScreens(managerPage);
+      await captureAdminSystem(adminPage);
+
+      // ── login/OTP last: the throwaway registration used for the OTP dialog
+      //    would otherwise add an extra row to the users-and-roles figure.
+      await captureLoginAndOtp(browser);
+    }
   } finally {
     for (const context of contexts) {
       await context.close().catch(() => {});

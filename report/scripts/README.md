@@ -1,10 +1,12 @@
 # UI capture harness
 
-Playwright harness that produces the screenshots used in the **System Analysis &
-Design** report (`report/figures/ui/`). It drives the real storefront and back
+Playwright harness that produces the high-fidelity design renders used in Section 4.4 of the
+**System Analysis & Design** report (`report/figures/ui/`). It drives the real storefront and back
 office, creating the domain data a human would create through the application
 (orders, return case, approval requests, try-on sessions) through the real REST
 API while signed in with the normal login form.
+
+> **Report framing.** These outputs are design renders for Section 4.4. The report presents them as high-fidelity UI designs and interactive prototypes, not as evidence that an application is running. Capture mechanics, fixture counts and as-built statements belong to this internal harness document and must not be copied into report prose or captions.
 
 ## Prerequisites
 
@@ -58,6 +60,19 @@ its width must still be `2880` px but its height covers the whole document, so t
 transaction reference, idempotency key, bank-transfer instructions and both
 callback buttons are visible in one figure.
 
+Two **desktop storefront** figures document the responsive behaviour discussed in
+Section 4.4.5. They use the same 1440 px desktop viewport and assertions as the
+back office:
+
+- `s01-desktop-catalog.png` — catalogue with the primary navigation, the expanded
+  filter rail and the four-column grid (the mobile filter toggle and two-column
+  grid must be absent).
+- `s02-desktop-product-detail.png` — product detail with the photograph beside the
+  sticky side column, the colour/size selectors and both actions in one frame (the
+  mobile fixed bottom bar must be absent).
+
+Both are viewport captures at `2880x1800`.
+
 ## What the run creates
 
 All writes go through the application API with the session cookie obtained from
@@ -79,7 +94,7 @@ the UI login form — no data is injected into the DOM.
 | --- | --- | --- |
 | `BASE_URL` | `http://localhost:3000` | Storefront origin (the API is proxied same-origin under `/api/v1`) |
 | `HEADLESS` | `true` | Set to `false` to watch the browser |
-| `CAPTURE_ONLY` | _(empty)_ | Comma-separated figure names to re-run, e.g. `m01-catalog,d09-analytics`. Fixture creation still runs, so prefer a clean stack for a full re-shoot. |
+| `CAPTURE_ONLY` | _(empty)_ | Comma-separated figure names to re-run, e.g. `m01-catalog,d09-analytics`. Fixture creation still runs, so prefer a clean stack for a full re-shoot — except when the selection contains only `s01-desktop-catalog` and/or `s02-desktop-product-detail`, which need just the seeded catalogue and skip every fixture. |
 
 ## Files
 

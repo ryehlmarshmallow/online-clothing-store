@@ -1,6 +1,19 @@
 # System Analysis and Design Report
 
-LaTeX source, PlantUML diagrams and the Playwright capture harness for the Online Clothing Store report.
+Design-first LaTeX source and PlantUML diagrams for the pre-implementation System Analysis and Design specification of the Online Clothing Store System.
+
+## Report Editorial Contract (Design-First Framing)
+
+The report is a **pre-implementation System Analysis and Design specification**, not an as-built reflection of the generated codebase. Every chapter and appendix is written as though the system is about to be built from this blueprint.
+
+- Codebase files may be consulted silently to keep names and contracts consistent, but the report never cites them as evidence that the system already exists. Avoid as-built phrasing such as "implemented in", "actually built", "verified against the source tree/schema", "running application", "captured with Playwright" and "seeded data".
+- Never include source-file counts, count dates, test-run pass totals, `*Test` filenames, demo/capture-script mechanics, or implementation-bug anecdotes. Use design-level descriptions instead.
+- Naming the designed `SdCppAiTryOnAdapter` / `sd-cpp` optional local-inference adapter is permitted and should match Figures 37 and 40. The exclusion applies only to `demo-media`, `SOURCES.txt` and report-capture/seeding mechanics, not to the designed adapter name.
+- Section 4.4 visuals are high-fidelity UI designs and interactive prototypes for 390 px (mobile) and 1440 px (desktop); captions must never describe them as screenshots of a running system.
+- Section 5.2 is a planned **Verification and Test Plan**: design property, planned test scenario and acceptance criteria. It is not a record of executed tests.
+- `notes/` and `scripts/` are internal working material, and `figures/` holds the rendered design assets. None of them may be cited as evidence that a system already exists.
+
+Scope: this contract applies to every `.tex` chapter and appendix, and to any report-facing `.md` guide.
 
 ## Layout
 
@@ -12,16 +25,16 @@ report/
 │   ├── usecase/  activity/   # Chapter 3 models
 │   ├── sequence/             # Chapter 3 interaction diagrams
 │   ├── design/               # architecture, package, class, ERD and screen-flow diagrams
-│   ├── ui/                   # screenshots of the running application
+│   ├── ui/                   # high-fidelity UI designs and interactive prototypes
 │   └── logo.jpg
 ├── plantuml/                 # diagram sources
 │   ├── usecase/  activity/  sequence/  design/
 │   └── render.sh             # re-renders every diagram at 200 dpi
-├── scripts/                  # Playwright capture harness (tracked, reproducible)
+├── scripts/                  # internal Playwright design-render harness (build utility, not report evidence)
 │   ├── capture-screenshots.mjs
 │   ├── package.json / package-lock.json
 │   └── README.md
-└── notes/                    # code and diagram inventories used to write the report
+└── notes/                    # internal code and diagram inventories (working material, not report evidence)
 ```
 
 ## Build the PDF
@@ -47,9 +60,9 @@ The script renders at 200 dpi; override with `PLANTUML_DPI=300 ./plantuml/render
 Diagram sources deliberately carry no `title` line: captions come from LaTeX, which
 avoids clipped titles and keeps figure numbering in one place.
 
-## Refresh the UI screenshots
+## Refresh the UI design assets
 
-The screenshots are produced from the real application, not from mocks:
+The images under `figures/ui/` are design renders maintained by the internal harness. The report presents them as high-fidelity UI designs and interactive prototypes, never as evidence that an application is running:
 
 ```bash
 # from the repository root
@@ -62,5 +75,4 @@ cd ../..
 docker compose down
 ```
 
-See `report/scripts/README.md` for the exact screenshot matrix, the seeded demo accounts
-and the data-creation steps each capture performs.
+See `report/scripts/README.md` for the exact render matrix, the demo accounts and the fixture steps each render performs. The harness is a build utility; its mechanics and its output must not be cited in report prose or captions.

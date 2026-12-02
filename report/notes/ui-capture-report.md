@@ -1,5 +1,7 @@
 # UI capture report — System Analysis & Design
 
+> **Internal working note.** This file records source-level inventories, capture mechanics or diagram build data for the report team. It is not report content: the report is a pre-implementation design specification, and report prose must not cite these counts, test results or capture details. See `report/README.md` for the Report Editorial Contract.
+
 Real screenshots of the running **NORTHLINE Studio** clothing store, captured with
 Playwright 1.65.1 against the Docker Compose stack on **2026-11-28**.
 

@@ -40,7 +40,7 @@ Four mechanisms, rather than one, provide integrity. Unique constraints stop dup
 
 \subsubsection{Entity-Relationship Diagram}
 
-Figures~\ref{fig:erd_core}--\ref{fig:erd_governance} are the complete ERD, split into three diagrams so that every column label stays legible: the commercial core, the payment and credit domain, and the after-sales and governance domain. Together they show the seventeen tables, their keys, the physical foreign keys and the logical references; Tables~\ref{tab:db-constraints} and~\ref{tab:db-indexes} list the unique, check and index constraints that implement the rules above.
+Figures~\ref{fig:erd_core}--\ref{fig:erd_governance} are the complete ERD, split into three diagrams so that every column label stays legible: the commercial core, the payment and credit domain, and the after-sales and governance domain. Together they show the seventeen tables, their keys, the physical foreign keys and the logical references; Tables~\ref{tab:db-constraints} and~\ref{tab:db-indexes} list the unique, check and index constraints that enforce the rules above.
 
 \reportfigure[\linewidth]{figures/design/erd_core.png}{Entity-relationship diagram (1/3): identity, catalogue, inventory and orders}{fig:erd_core}
 
@@ -50,7 +50,7 @@ Figures~\ref{fig:erd_core}--\ref{fig:erd_governance} are the complete ERD, split
 
 \subsubsection{Table Specifications}
 
-The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify every column: name, SQL type, nullability and key role, and meaning. They were derived from the JPA annotations and verified against the running schema.
+The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify every column: name, SQL type, nullability and key role, and meaning. They specify the target PostgreSQL schema derived from the domain entity model of Section~\ref{sec:class-specs}; the entity classes remain the single source of truth for the DDL that Hibernate will generate.
 
 \FloatBarrier\needspace{20\baselineskip}\subsubsection*{Identity and privacy}
 
@@ -110,7 +110,7 @@ The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify 
 \midrule
 \code{id} & \code{uuid} & PK, not null & Consent record. \\
 \code{user_id} & \code{uuid} & Not null, indexed & Account that consented. \\
-\code{policy_version} & \code{varchar(30)} & Not null & Policy text accepted (currently \code{v1.0}). \\
+\code{policy_version} & \code{varchar(30)} & Not null & Policy text accepted (version \code{v1.0}). \\
 \code{purpose} & \code{varchar(80)} & Not null & Processing purpose, e.g.\ \code{VIRTUAL_TRY_ON}. \\
 \code{consented_at} & \code{timestamptz} & Not null & Grant time, the evidence of consent. \\
 \code{withdrawn_at} & \code{timestamptz} & Null & Withdrawal time; withdrawal also purges images. \\
@@ -215,7 +215,7 @@ The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify 
 \code{total_vnd} & \code{bigint} & Not null & Amount payable. \\
 \codeb{reservation\_expires\_at} & \code{timestamptz} & Null, indexed & Hold deadline; drives the expiry job. \\
 \code{carrier_name}, \code{tracking_number} & \code{varchar(80)} & Null & Shipment data entered by staff. \\
-\code{utm_source}, \code{utm_campaign} & \code{varchar(80)} & Null & Referral attribution captured at checkout. \\
+\code{utm_source}, \code{utm_campaign} & \code{varchar(80)} & Null & Referral attribution recorded at checkout. \\
 \code{completed_at} & \code{timestamptz} & Null & Completion time; starts the return window. \\
 \code{created_at}, \code{updated_at} & \code{timestamptz} & Not null & Audit timestamps. \\
 \bottomrule
@@ -237,7 +237,7 @@ The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify 
 \code{product_name_snapshot} & \code{varchar(200)} & Not null & Name at purchase time. \\
 \code{sku_snapshot} & \code{varchar(80)} & Not null & SKU at purchase time. \\
 \code{size_snapshot}, \code{color_snapshot} & \code{varchar(10)}, \code{varchar(40)} & Not null & Variant labels at purchase time. \\
-\code{unit_price_vnd} & \code{bigint} & Not null & Price actually charged. \\
+\code{unit_price_vnd} & \code{bigint} & Not null & Price charged at checkout. \\
 \code{quantity} & \code{integer} & Not null, check $>0$ & Units ordered, at most 10 per line. \\
 \bottomrule
 \end{tabularx}
@@ -301,7 +301,7 @@ The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify 
 \midrule
 \code{id} & \code{uuid} & PK, not null & Ledger row. Insert-only. \\
 \code{user_id} & \code{uuid} & Not null, indexed & Credit owner. \\
-\code{entry_type} & \code{varchar(30)} & Not null & \code{GRANT_FREE}, \code{PURCHASE_PACK}, \code{PURCHASE_MONTHLY}, \code{CONSUME_TRYON}, \code{MANAGER_ADJUSTMENT}. \code{REVERSAL_FAILURE} and \code{EXPIRE} exist in the enum but are not written: failures write nothing, and expiry is a timestamp. \\
+\code{entry_type} & \code{varchar(30)} & Not null & \code{GRANT_FREE}, \code{PURCHASE_PACK}, \code{PURCHASE_MONTHLY}, \code{CONSUME_TRYON}, \code{MANAGER_ADJUSTMENT}. Failures write nothing, and expiry is represented by the lot timestamp rather than by a separate row. \\
 \code{credits_delta} & \code{integer} & Not null & Positive for grants, $-1$ per try-on. \\
 \code{expires_at} & \code{timestamptz} & Null, indexed & Lot expiry; null means the credits never expire. A consumption row copies the expiry of the lot that funded it. \\
 \code{idempotency_key} & \code{varchar(160)} & Unique, not null & \code{FREE_TRYON:phone}, \code{PAYMENT:txn}, \code{TRYON_CONSUME:session}, \code{ADJUST:uuid}. \\
@@ -365,7 +365,7 @@ The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify 
 \code{inspected_by} & \code{uuid} & Null, logical FK & Inspector. \\
 \codeb{replacement\_variant\_id} & \code{uuid} & Null, logical FK & Exchange target. \\
 \code{refund_amount_vnd} & \code{bigint} & Null & Bounded by the order total. \\
-\code{status} & \code{varchar(30)} & Not null, indexed & \code{OPEN}, \code{AWAITING_MANAGER}, \code{CLOSED}, \code{REJECTED}. \code{APPROVED} exists in the enum but is not reached; approval closes the case. \\
+\code{status} & \code{varchar(30)} & Not null, indexed & \code{OPEN}, \code{AWAITING_MANAGER}, \code{CLOSED}, \code{REJECTED}. A manager approval closes the case. \\
 \code{created_at}, \code{updated_at} & \code{timestamptz} & Not null & Audit timestamps. \\
 \bottomrule
 \end{tabularx}
@@ -453,7 +453,7 @@ The following tables (Tables~\ref{tab:tbl-users}--\ref{tab:tbl-config}) specify 
 \FloatBarrier
 \subsubsection{Constraints, Indexes and Referential Integrity}
 
-Table~\ref{tab:db-constraints} consolidates the constraints that implement business rules at the storage layer, and Table~\ref{tab:db-indexes} lists the indexes that exist because of a real query path rather than by habit.
+Table~\ref{tab:db-constraints} consolidates the constraints that enforce business rules at the storage layer, and Table~\ref{tab:db-indexes} lists the indexes that are specified because each serves a defined query path rather than by habit.
 
 \begin{table}[H]
 \centering

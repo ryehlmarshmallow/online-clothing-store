@@ -4,6 +4,8 @@ A runnable, production-shaped monorepo for a contemporary clothing store: Spring
 
 The implementation follows `ARCHITECTURE_AND_DESIGN.md` (Course ID 175881 / IT3120E, Group 04). The design document remains the source of truth for scope and invariants.
 
+The SAD report under `report/` is a **pre-implementation design specification**, not an as-built record of this codebase. Its editorial rules are defined in the *Report Editorial Contract (Design-First Framing)* in `report/README.md`; report chapters and captions must not cite source counts, test-run totals, capture mechanics or implementation bug anecdotes.
+
 ## Stack
 
 | Layer | Version |
@@ -308,6 +310,7 @@ docker compose -f docker-compose.prod.yml up --build -d
 ## Design references
 
 - `ARCHITECTURE_AND_DESIGN.md` - architecture, entity model, invariants, API surface
+- `report/README.md` - report build guide and the Report Editorial Contract (design-first framing)
 - `backend/src/main/java/com/store/clothing` - layered API, adapters, schedulers, seeder
 - `frontend/src/features` - storefront flows and back-office portal
 - Swagger UI - interactive contract for all endpoints

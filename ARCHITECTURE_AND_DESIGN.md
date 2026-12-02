@@ -4,6 +4,8 @@
 **Architecture Style:** Layered REST API + Single-Page Application (SPA) with Hexagonal External Adapters  
 **Repository Structure:** Monorepo (`backend/`, `frontend/`, `docker-compose.yml`, `docker-compose.prod.yml`)
 
+> **Report framing.** The SAD report under `report/` is a pre-implementation design specification, not an as-built record of this repository. This document is the engineering design reference; the *Report Editorial Contract (Design-First Framing)* in `report/README.md` governs what may be cited in the report.
+
 ---
 
 ## 1. Verified Stable Tech Stack (November 2026)

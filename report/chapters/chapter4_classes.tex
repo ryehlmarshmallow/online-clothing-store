@@ -4,7 +4,7 @@
 \subsection{Detailed Class and Module Specifications}
 \label{sec:class-specs}
 
-This section specifies the implemented classes and modules. It follows the same layering as the package design: domain entities first, then services, controllers, repositories and adapters, and finally the frontend modules and the request contracts that cross the boundary between them. Throughout the section, \emph{visibility} refers to Java access: entity fields are private with Lombok-generated accessors, service and controller methods are public, adapter ports expose only the methods listed, and helper methods are private. Constructor injection is used everywhere (\code{@RequiredArgsConstructor}), so every dependency listed in a specification is a \code{private final} field.
+This section specifies the designed classes and modules. It follows the same layering as the package design: domain entities first, then services, controllers, repositories and adapters, and finally the frontend modules and the request contracts that cross the boundary between them. Throughout the section, \emph{visibility} refers to Java access: entity fields are private with Lombok-generated accessors, service and controller methods are public, adapter ports expose only the methods listed, and helper methods are private. Constructor injection is used everywhere (\codeb{@RequiredArgsConstructor}), so every dependency listed in a specification is a \code{private final} field.
 
 \subsubsection{Domain Class Model}
 
@@ -48,17 +48,51 @@ Table~\ref{tab:entity-catalogue} is the entity catalogue: it names each entity, 
 \codeb{ApprovalRequest} (\code{approval_requests}) & \codeb{UUID id} & Maker--checker record for a sensitive action. & \code{request_type} enum; \code{target_entity}/\code{target_id}; \code{payload_json} text; \code{justification}; \code{requested_by}; \code{status} indexed; \code{reviewed_by}; \code{review_note}; \code{reviewed_at}. \\
 \codeb{Promotion} (\codeb{promotions}) & \codeb{UUID id} & Storewide percentage promotion with a window. & \code{code} unique; \code{discount_percent} check 1--90; \code{starts_at}/\code{ends_at}; \code{status} enum. \\
 \codeb{VipTierConfig} (\code{vip_tier_configs}) & \codeb{VipTier tier} & Spend threshold and discount per tier. & \code{min_spend_vnd}; \code{discount_percent}; ordered ascending by spend. \\
-\codeb{SystemConfig} (\codeb{system\_configs}) & \codeb{String config\_key} & Operator-editable runtime parameter. & \code{config_value} not null; \code{description}; \code{updated_at}. Six seeded keys. \\
+\codeb{SystemConfig} (\codeb{system\_configs}) & \codeb{String config\_key} & Operator-editable runtime parameter. & \code{config_value} not null; \code{description}; \code{updated_at}. Six configuration keys. \\
 \end{longtable}
+\setlength{\tabcolsep}{4.5pt}
 \normalsize
 
 Two modelling details deserve emphasis because they carry most of the integrity guarantees. First, \codeb{OrderItem} stores product, SKU, size, colour and unit price as \emph{snapshots}. A later catalogue edit therefore cannot rewrite the meaning of a historical order or of a refund calculation. Second, \codeb{CreditLedgerEntry} is append-only and carries the \code{expires_at} of the lot that funded it. A consumption row is not a separate mutable balance; it is a negative movement attributed to a specific lot, which is why an expired pack removes exactly its own remaining credits and not somebody else's.
 
 \subsubsection{Service Layer Specifications}
 
-Services own the business rules and the transaction boundaries. Figure~\ref{fig:class_services} shows the controller--service--repository dependency graph with one representative signature per service, and Table~\ref{tab:services} lists each service with the methods that implement a use case and the transactional or algorithmic property that matters. For readability the figure draws eight of the seventeen Spring Data repositories; the nine remaining ones (\codeb{OrderItemRepository}, \codeb{StockMovementRepository}, \codeb{ConsentRecordRepository}, \codeb{CreditOfferRepository}, \codeb{PromotionRepository}, \codeb{ReturnCaseRepository}, \codeb{SystemConfigRepository}, \codeb{VipTierConfigRepository} and \codeb{OtpVerificationRepository}) are omitted here and documented with their entities in Section~\ref{sec:data-storage}.
+Services own the business rules and the transaction boundaries. Figure~\ref{fig:class_services} shows the controller--service--repository dependency graph. The services fall into six disjoint dependency groups, so the graph is drawn as three edge-disjoint slices: (a) identity, catalogue and inventory, (b) checkout, payments, returns and reporting, and (c) virtual try-on, media, governance and loyalty. Every bean appears in exactly one slice, no dependency crosses a slice boundary, and solid arrows are controller--service calls, dashed arrows repository use and dotted arrows adapter-port use. Table~\ref{tab:services} lists, for each service, the method that realises a use case and the transactional or algorithmic property that matters, so the boxes carry class names only. For readability the figure draws a subset of the Spring Data repositories; the remaining ones (\codeb{OrderItemRepository}, \codeb{StockMovementRepository}, \codeb{ConsentRecordRepository}, \codeb{CreditOfferRepository}, \codeb{PromotionRepository}, \codeb{ReturnCaseRepository}, \codeb{SystemConfigRepository}, \codeb{VipTierConfigRepository} and \codeb{OtpVerificationRepository}) are documented with their entities in Section~\ref{sec:data-storage}.
 
-\reportfigure[\linewidth]{figures/design/class_services.png}{Service layer class diagram: controllers delegate to transactional services, which use repositories and adapter ports}{fig:class_services}
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}{\linewidth}
+    \centering
+    \includegraphics[width=0.92\linewidth,height=0.46\textheight,keepaspectratio]{figures/design/class_services_a.png}
+    \caption{Identity, catalogue and inventory: authentication and OTP, accounts, catalogue, stock intake.}
+    \label{fig:class-services-a}
+  \end{subfigure}
+
+  \vspace{4pt}
+  \begin{subfigure}{\linewidth}
+    \centering
+    \includegraphics[width=0.92\linewidth,height=0.46\textheight,keepaspectratio]{figures/design/class_services_b.png}
+    \caption{Checkout, payments, returns and reporting: orders, returns, credit ledger, payment gateway.}
+    \label{fig:class-services-b}
+  \end{subfigure}
+  \caption{Service layer dependency graph, split into edge-disjoint slices (a)--(c) so that each
+    panel stays legible at page width. Solid arrows are controller--service calls, dashed arrows
+    repository use and dotted arrows adapter-port use; the method that realises each use case is
+    listed in Table~\ref{tab:services}. Panels (a) and (b) are on this page, panel (c) continues
+    overleaf.}
+  \label{fig:class_services}
+\end{figure}
+
+\begin{figure}[t]\ContinuedFloat
+  \centering
+  \begin{subfigure}{\linewidth}
+    \centering
+    \includegraphics[width=0.92\linewidth,height=0.46\textheight,keepaspectratio]{figures/design/class_services_c.png}
+    \caption{Virtual try-on, media, governance and loyalty: AI generation, object storage, maker--checker approvals; \code{LoyaltyService} is called from account and order workflows only, so it has no controller and no drawn repository.}
+    \label{fig:class-services-c}
+  \end{subfigure}
+  \caption{(Continued) Service layer dependency graph, panel (c).}
+\end{figure}
 
 \footnotesize
 \begin{longtable}{L{3.8cm} L{4.75cm} L{6.15cm}}
@@ -75,15 +109,15 @@ Services own the business rules and the transaction boundaries. Figure~\ref{fig:
 \bottomrule
 \endfoot
 \codeb{AuthService} & \code{register}, \code{login}, \code{me} & Creates a customer with a BCrypt hash and rejects duplicate e-mail or phone; authenticates by e-mail first and then by phone; issues no OTP on login. Read-only for \code{login} and \code{me}. \\
-\codeb{OtpService} & \code{send}, \code{verify} & Applies per-phone and per-user limits, stores a six-digit code with a five-minute expiry, counts failed attempts, refuses a phone owned by another account, marks the phone verified and grants the free try-ons once. \code{verify} uses \code{noRollbackFor = BadRequestException} so a failed attempt is committed. \\
-\codeb{ProductService} & \code{list}, \code{getBySlug}, \code{adminList} & Storefront queries consider active products with active variants only, compute availability as \code{stock - reserved}, aggregate colours, sizes and the minimum price, and paginate with a whitelisted sort. The \code{featured} option currently resolves to \code{createdAt} descending, i.e.\ the same ordering as \code{newest}. \\
+\codeb{OtpService} & \code{send}, \code{verify} & Applies per-phone and per-user limits, stores a six-digit code with a five-minute expiry, counts failed attempts, refuses a phone owned by another account, marks the phone verified and grants the free try-ons once. A failed verification attempt is committed rather than rolled back, so the attempt counter survives the error. \\
+\codeb{ProductService} & \code{list}, \code{getBySlug}, \code{adminList} & Storefront queries consider active products with active variants only, compute availability as \code{stock - reserved}, aggregate colours, sizes and the minimum price, and paginate with a whitelisted sort. In Release 1 the \code{featured} option uses \code{createdAt} descending as its default ordering, i.e.\ the same ordering as \code{newest}; a merchandising override is a later extension. \\
 \codeb{ProductAdminService} & \code{create}, \code{update}, \code{addVariant}, \code{updateVariant}, \code{get}, \code{adminList} & Validates slug and SKU uniqueness, size/colour pairs and hex colours. A base-price change by \code{STAFF} writes a \code{PRICE_CHANGE} approval instead of applying it; a manager edit applies immediately. Variant price overrides follow the same rule, including removal: clearing an override to \code{null} as \code{STAFF} is rejected with \texttt{PRICE\_\allowbreak CHANGE\_\allowbreak APPROVAL\_\allowbreak REQUIRED} and HTTP 400, because staff may not bypass the price-change approval gate, while a manager may clear it. \\
 \codeb{InventoryService} & \code{intake}, \code{requestAdjustment}, \code{applyAdjustment}, \code{movements} & Intake increments physical stock and writes an \code{INTAKE} movement in one transaction. An adjustment is never applied directly: it becomes a \code{STOCK_ADJUSTMENT} request, and \code{applyAdjustment} runs the guarded update and writes a \code{MANAGER_ADJUST} movement. \\
 \codeb{OrderService} & \code{checkout}, \code{track}, \code{customerOrders}, \code{cancelByCustomer}, \code{cancelByStaff}, \code{confirm}, \code{prepare}, \code{ship}, \code{complete}, \code{adminList}, \codeb{expireOverdueReservations} & Recomputes prices, promotion and VIP discount, performs one conditional reservation per line, snapshots items, computes the hold expiry inside operating hours and creates the payment. Every transition locks the order row and checks the expected predecessor state. \code{ship} deducts stock; \code{complete} sets the completion timestamp and, for cash on delivery, marks the order paid and records spend. \\
 \codeb{PaymentService} & \code{initiateOrderPayment}, \code{purchaseCredits}, \code{handleMockCallback}, \code{handleVnPayCallback}, \code{mockInfo}, \code{refundOrder} & Creates a transaction with a unique idempotency key, verifies VNPay signatures and amounts, rejects a mock callback for a VNPay transaction, and processes the callback under a pessimistic lock. Applies the order or credit effect exactly once and stores the raw callback. \\
 \codeb{CreditService} & \code{balance}, \code{balanceDetails}, \code{grantFreeTryOns}, \code{offers}, \code{consumeTryOn}, \code{grantPurchasedCredits}, \code{adjust} & Balance is a sum over non-expired ledger rows. The free grant is keyed by phone; a purchase grant is keyed by transaction id; consumption locks the user row, re-checks the balance, selects the oldest-expiring funded lot and writes \code{-1} against that lot's expiry. \\
 \codeb{TryOnService} & \code{activeConsent}, \code{giveConsent}, \code{withdrawConsent}, \code{generate}, \code{history}, \code{image}, \code{deleteImages}, \code{purgeExpiredInputs}, \code{purgeExpiredOutputs} & Enforces phone verification, consent purpose, rate limit, credit balance and the monthly spend cap before storing anything. Generation is deliberately split into three phases around a \codeb{TransactionTemplate} with \code{PROPAGATION_REQUIRES_NEW}: TX-1 commits the \code{PROCESSING} session and the private portrait, the adapter then runs on a virtual thread bounded by \code{ai_timeout_seconds} (90~s default) with no database transaction or pooled connection held, and TX-2 stores the output, consumes exactly one credit and writes the terminal status. The output is deleted if the charge fails, and a timeout or provider error still commits a zero-charge failure state. \\
-\codeb{ReturnService} & \code{create}, \code{inspect}, \code{finalizeRefund}, \code{finalizeExchange}, \code{reject}, \code{adminList}, \code{customerList} & Enforces completion, the configured window and one case per order. A passed refund bounds the amount and creates an approval; a passed exchange restocks the returned items and deducts the replacement atomically; \code{finalizeExchange} deliberately throws to prevent a second restock. \\
+\codeb{ReturnService} & \code{create}, \code{inspect}, \code{finalizeRefund}, \code{finalizeExchange}, \code{reject}, \code{adminList}, \code{customerList} & Enforces completion, the configured window and one case per order. A passed refund bounds the amount and creates an approval; a passed exchange restocks the returned items and deducts the replacement atomically; \code{finalizeExchange} rejects a second finalisation to prevent a double restock. \\
 \codeb{ApprovalService} & \code{list}, \code{approve}, \code{reject} & Requires a pending request and an independent reviewer. Approval dispatches to the matching effect: refund, stock adjustment, price change, promotion activation or credit adjustment. Rejection marks the request and rejects an attached return case. \\
 \codeb{PromotionService} & \code{list}, \code{active}, \code{create}, \code{activate}, \code{vipTiers}, \code{updateVipTiers} & Validates the window and code uniqueness. A manager creation is active immediately and deactivates the previous promotion; a staff creation waits as \code{PENDING_APPROVAL}. \\
 \codeb{LoyaltyService} & \code{recordSpend}, \code{reverseSpend}, \code{resolveTier}, \code{discountPercentFor} & Adds or reverses lifetime spend, re-resolves the tier from the configured thresholds, and returns the tier discount used by checkout. \\
@@ -174,7 +208,8 @@ AND (stock\_qty - reserved\_qty) >= :qty
 Table~\ref{tab:frontend-modules} specifies the frontend modules that carry design significance. Presentational primitives (\code{Button}, \code{Badge}, \code{Card}, \code{Table}) are omitted because they contain no business logic.
 
 \footnotesize
-\begin{longtable}{L{4.7cm} L{3.2cm} L{6.5cm}}
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{L{4.7cm} L{3.9cm} L{6.5cm}}
 \caption{Frontend modules and their contracts}
 \label{tab:frontend-modules}\\
 \toprule
@@ -187,26 +222,27 @@ Table~\ref{tab:frontend-modules} specifies the frontend modules that carry desig
 \endhead
 \bottomrule
 \endfoot
-\codeb{lib/api.ts} & \code{api}, \code{ApiError}, parameter types & The only transport. Prefixes \code{/api/v1}, sends \code{credentials: 'include'}, adds JSON content type except for \code{FormData}, returns \code{undefined} on \code{204}, and normalises failures into \codeb{ApiError(status,code,message,details)}. Exposes 58 methods grouped by domain. \\
+\codeb{lib/api.ts} & \code{api}, \code{ApiError}, parameter types & The only transport. Prefixes \code{/api/v1}, sends \code{credentials: 'include'}, adds JSON content type except for \code{FormData}, returns \code{undefined} on \code{204}, and normalises failures into \codeb{ApiError(status,code,message,details)}. Exposes a typed, domain-grouped API client. \\
 \codeb{app/auth-provider.tsx} & \code{AuthProvider}, \codeb{useAuth} & Caches the session in \code{['auth','me']}; \code{login} and \code{register} write the user into the cache; \code{logout} clears the cache and removes the order, credit, try-on, privacy and admin query prefixes. Holds no token. \\
-\codeb{app/cart-provider.tsx} & \code{CartProvider}, \code{useCart} & Client cart persisted under \codeb{storefront.cart.v1}, with a one-time migration read of the legacy key so existing sessions keep their bag. Validates the stored shape on read, clamps quantities to \code{maxQty} (at most 10), opens the drawer on add, and exposes \code{count} and \code{subtotal}. \\
-\codeb{app/protected-route.tsx} & \codeb{ProtectedRoute} & Reads the session, redirects unauthenticated users to a safe \codeb{/login?redirect=...} built by \codeb{lib/redirect.ts}, enforces an optional role list, and maps a staff user on \codeb{/admin} to \codeb{/admin/orders}. \\
-\codeb{lib/redirect.ts} & \code{sanitizeRedirect}, \code{resolvePostAuthPath}, \code{buildAuthLink}, \code{roleDefaultPath}, \code{isPathAllowedForRole} & Rejects protocol-relative, backslash, absolute and auth-loop targets; returns only same-origin \code{pathname + search + hash}; applies the role landing page when a target is absent or forbidden; remaps a staff \code{/admin} return to \code{/admin/orders}. Covered by the frontend Vitest suite. \\
-\codeb{features/auth/login-page.tsx} & \codeb{LoginPage} & Signs in through the real form, preserves \code{?redirect=} on the link to registration, and resolves both the already-signed-in guard and the post-submit navigation through \codeb{resolvePostAuthPath}. \\
+\codeb{app/cart-provider.tsx} & \code{CartProvider}, \code{useCart} & Client cart persisted under \codeb{storefront.cart.v1}. Validates the stored shape on read, clamps quantities to \code{maxQty} (at most 10), opens the drawer on add, and exposes \code{count} and \code{subtotal}. \\
+\codeb{app/protected-route.tsx} & \codeb{ProtectedRoute} & Reads the session, redirects unauthenticated users to a safe \codeb{/login?redirect=...} constructed by \codeb{lib/redirect.ts}, enforces an optional role list, and maps a staff user on \codeb{/admin} to \codeb{/admin/orders}. \\
+\codeb{lib/redirect.ts} & \code{sanitizeRedirect}, \code{resolvePostAuthPath}, \code{buildAuthLink}, \code{roleDefaultPath}, \code{isPathAllowedForRole} & Rejects protocol-relative, backslash, absolute and auth-loop targets; returns only same-origin \code{pathname + search + hash}; applies the role landing page when a target is absent or forbidden; remaps a staff \code{/admin} return to \code{/admin/orders}. \\
+\codeb{features/auth/login-page.tsx} & \codeb{LoginPage} & Signs in through the sign-in form, preserves \code{?redirect=} on the link to registration, and resolves both the already-signed-in guard and the post-submit navigation through \codeb{resolvePostAuthPath}. \\
 \codeb{features/auth/register-page.tsx} & \codeb{RegisterPage} & Keeps \code{?redirect=} on the sign-in link, and uses the same resolver after phone OTP verification and when the OTP dialog closes. \\
 \codeb{lib/query-client.ts} & \codeb{queryClient} & 30-second stale time, no focus refetch, one retry except for \code{401}/\code{403}, no mutation retry. \\
-\codeb{lib/utm.ts} & \code{captureUtm}, \code{readUtm} & Reads \codeb{utm\_source} and \codeb{utm\_campaign} from the landing URL, persists them in \code{localStorage}, posts an anonymised attribution payload to \codeb{/referrals/track}, and supplies the values to checkout, where they are persisted on the order. The tracking endpoint currently validates and acknowledges the payload; durable attribution is the order's UTM fields. \\
+\codeb{lib/utm.ts} & \code{captureUtm}, \code{readUtm} & Reads \codeb{utm\_source} and \codeb{utm\_campaign} from the landing URL, persists them in \code{localStorage}, posts an anonymised attribution payload to \codeb{/referrals/track}, and supplies the values to checkout, where they are persisted on the order. In Release 1 the tracking endpoint validates and acknowledges the payload, while durable attribution is recorded on the order's UTM fields; server-side persistence of unattributed landings is a Phase 2 extension. \\
 \codeb{features/catalog/catalog-page.tsx} & \codeb{CatalogPage} & URL-driven filters, sorting and pagination; sends a single \codeb{api.products.list} query with a 12-item page; renders skeleton, empty and error states. \\
 \codeb{features/catalog/product-detail-page.tsx} & \codeb{ProductDetailPage} & Derives the colour/size matrix from active variants, disables unavailable sizes, computes \code{maxQty}, and mounts the size guide and try-on dialogs. A \code{?tryon=1} return from login opens the try-on dialog once and then removes the parameter with a replace navigation, so refresh and back do not reopen it. \\
 \codeb{features/tryon/try-on-modal.tsx} & \codeb{TryOnModal} & Four-step state machine (consent, upload, processing, result/error). Blocks on unauthenticated, unverified phone, missing consent or zero balance; on failure shows the provider message and the zero-charge statement. \\
 \codeb{features/checkout/checkout-page.tsx} & \codeb{CheckoutPage} & Guest-capable form validated by Zod; prefills from the session; computes an estimated discount from the active promotions; submits cart, UTM and payment method; follows \codeb{paymentUrl} or navigates to confirmation. \\
-\codeb{features/admin/products/ProductFormModal.tsx} & \codeb{ProductFormModal} & Edits a whole product including its variants, validates SKUs, hex colours, unique size/colour pairs and at least one active variant, and surfaces server field errors. Media is entered as a storage key; there is no upload widget. \\
+\codeb{features/admin/products/ProductFormModal.tsx} & \codeb{ProductFormModal} & Edits a whole product including its variants, validates SKUs, hex colours, unique size/colour pairs and at least one active variant, and surfaces server field errors. Release 1 enters media as a storage key; an authenticated upload widget is planned for Phase 2. \\
 \codeb{features/admin/products/VariantMatrixEditor.tsx} & \codeb{VariantMatrixEditor} & Local row editor for the variant matrix with a fixed eight-column grid, SKU, size, colour and hex, price override, opening stock for new rows, and an active toggle. \\
 \codeb{features/admin/orders/OrderDetailDrawer.tsx} & \codeb{OrderDetailDrawer} & Slide-over with customer, payment, item and reservation details, plus a status-dependent action bar (confirm, prepare, ship with inline carrier form, complete, cancel). \\
-\codeb{features/admin/approvals/ManagerApprovalQueuePage.tsx} & \codeb{ManagerApprovalQueuePage} & Lists requests by status, renders the JSON payload, and approves or rejects with an optional note; the backend independently enforces the independence rule. \\
+\codeb{features/admin/approvals/ManagerApprovalQueuePage.tsx} & \code{ManagerApproval}\allowbreak\code{QueuePage} & Lists requests by status, renders the JSON payload, and approves or rejects with an optional note; the backend independently enforces the independence rule. \\
 \codeb{features/admin/dashboard/AnalyticsReportPage.tsx} & \codeb{AnalyticsReportPage} & Nine KPI cards, the AI cost alert card, a dependency-free daily revenue bar chart, top products and a CSV export link. \\
 \bottomrule
 \end{longtable}
+\setlength{\tabcolsep}{4.5pt}
 \normalsize
 
 \subsubsection{Request Contracts and Validation}

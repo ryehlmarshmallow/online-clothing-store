@@ -1,4 +1,7 @@
 # Backend Inventory — Verified Implementation Facts
+
+> **Internal working note.** This file records source-level inventories, capture mechanics or diagram build data for the report team. It is not report content: the report is a pre-implementation design specification, and report prose must not cite these counts, test results or capture details. See `report/README.md` for the Report Editorial Contract.
+
 Scope: `backend/` only (Spring Boot API). Every statement below was read from the committed sources at commit `667424f` ("fix: harden payments, credits, returns, and reporting"). No class, field, endpoint, constant or property in this file is inferred; where something is absent the text says **not implemented**.
 
 Paths are relative to `backend/src/main/java/com/store/clothing/` unless prefixed otherwise. Citation form `File.java:12-34` refers to that file in the package named by the section. Config files are cited as `resources/application.yml`.
