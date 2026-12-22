@@ -1,0 +1,74 @@
+@startuml deploy_topology
+' Deployment diagram -- derived from docker-compose.yml, docker-compose.prod.yml, Dockerfiles.
+' The two hosts are stacked and centred: each one is a compact two-row container
+' block, so no container is pushed into a far corner and nothing overlaps.
+skinparam dpi 200
+skinparam pageMargin 4
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 11
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam nodesep 6
+skinparam ranksep 18
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam nodeBorderColor #1E293B
+skinparam nodeBackgroundColor #F8FAFC
+skinparam artifactBackgroundColor #F1F5F9
+skinparam databaseBackgroundColor #E7F0E8
+skinparam folderBackgroundColor #FEFCE8
+skinparam cloudBackgroundColor #FDF2F2
+
+node "TLS terminator / edge proxy\n(operator provided)" as tls
+
+node "Local / Demo Host (Docker Compose)" as host {
+  node "frontend\nnginx:alpine" as fe
+  node "backend\njre-alpine :8080\napp.jar" as be
+  node "db\npostgres:18" as db {
+    database "clothing_store" as pgdb
+  }
+  node "rustfs :9000\n(dev/demo only)" as rfs {
+    artifact "clothing-store-media" as bucket
+  }
+  folder "volume pg_data" as vpg
+  folder "volume rustfs_data" as vrs
+  artifact "docker-compose.yml\nports 3000->80, 8080,\n5432, 9000; optional\nsd-cpp overlay" as lcompose
+
+  fe -[hidden]right- be
+  be -[hidden]right- db
+  rfs -[hidden]right- vpg
+  vpg -[hidden]right- vrs
+  fe -[hidden]down- rfs
+  be -[hidden]down- vpg
+  db -[hidden]down- vrs
+  rfs -[hidden]down- lcompose
+}
+
+node "Pilot / Production Host (docker-compose.prod.yml)" as prod {
+  node "frontend\n(nginx:alpine)" as pfe
+  node "backend\n(8080, no host port)" as pbe
+  node "db\n(postgres:18)" as pdb
+  cloud "S3 / R2\n(managed)" as ps3
+  artifact "docker-compose.prod.yml\nno rustfs; env vars\nrequired (COOKIE_SECURE)" as pcompose
+
+  pfe -[hidden]right- pbe
+  pfe -[hidden]down- pdb
+  pbe -[hidden]down- ps3
+  pdb -[hidden]down- pcompose
+}
+
+tls -[hidden]down- fe
+
+tls --> fe : "HTTPS :3000"
+tls --> prod : "HTTPS"
+fe --> be : "proxy /api/"
+be --> db : "JDBC :5432"
+be --> rfs : "S3 API :9000"
+pgdb .. vpg
+bucket .. vrs
+pfe --> pbe : "proxy /api/"
+pbe --> pdb : "JDBC :5432"
+pbe --> ps3 : "S3 API"
+@enduml

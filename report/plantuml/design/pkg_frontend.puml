@@ -1,0 +1,67 @@
+@startuml pkg_frontend
+' React package diagram -- derived from frontend/src
+'
+' Layout: ELK orthogonal routing. The features -> lib edge is a short vertical
+' segment, so `api.<domain>` sits beside its own line with clear margin instead of
+' floating across the components container; features -> components leaves the
+' container and enters the components container on its near side instead of arcing
+' over the top-right corner. The eight feature modules are held in four two-module
+' chains, which makes ELK lay them out as a tight 2x4 grid (four modules per band,
+' two bands) so the container no longer stretches to match the right-hand stack.
+!pragma layout elk
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam nodesep 16
+skinparam ranksep 28
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 10
+skinparam rectangleBorderColor #334155
+skinparam rectangleFontColor #1E293B
+skinparam rectangleBackgroundColor #F1F5F9
+
+rectangle "App.tsx\n(lazy routes)" as root #E2E8F0
+rectangle "app\nAuthProvider, CartProvider,\nProtectedRoute, ScrollToTop" as app #EEF2F7
+
+rectangle "features" as feat #DCE6F2 {
+  rectangle "auth\nlogin, register,\nOTP" as fauth
+  rectangle "catalog\ncatalog,\ndetail" as fcat
+  rectangle "cart\ncart page" as fcart
+  rectangle "checkout\ncheckout, pay,\ntracking" as fcheck
+  rectangle "credits\ncredit shop" as fcred
+  rectangle "tryon\ntry-on modal" as ftry
+  rectangle "account\nprofile, orders,\nprivacy" as facct
+  rectangle "admin\ndashboard, products,\norders" as fadmin
+
+  ' two-module chains: four modules per band, two bands, no empty rows
+  fauth -[hidden]down- fcat
+  fcart -[hidden]down- fcheck
+  fcred -[hidden]down- ftry
+  facct -[hidden]down- fadmin
+}
+
+rectangle "components" as comp #E7F0E8 {
+  rectangle "ui\nbutton, dialog,\ntable" as ui
+  rectangle "shared\nprice, image,\nbadges" as shared
+  rectangle "layout\nshells, header,\nsidebar" as layout
+}
+
+rectangle "lib\napi (fetch client), brand, demo-mode,\nformat, media, redirect, utils, utm,\nquery-client" as lib #F1F5F9
+
+rectangle "types\nDTO contracts" as types #F1F5F9
+cloud "Spring Boot REST\n/api/v1" as rest #E2E8F0
+
+' ---- dependencies ---------------------------------------------------------
+root --> app : lazy import
+app --> feat : guards
+feat --> comp : compose
+feat --> lib : api.<domain>
+lib --> rest : fetch /api/v1
+lib --> types : DTO contracts
+@enduml

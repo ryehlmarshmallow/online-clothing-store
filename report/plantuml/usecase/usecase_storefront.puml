@@ -1,0 +1,57 @@
+@startuml usecase_storefront
+' ---------------------------------------------------------------------------
+' Storefront and checkout subsystem - UC-01, UC-02, UC-03, UC-06, UC-07.
+' Left-to-right layout keeps the Guest / Registered Customer pair on the left
+' edge. The five Guest associations are drawn as one straight fan out of a
+' single port above the actor label, so no stub starts under the name and no two
+' associations cross. The five main use cases read top to bottom in numeric
+' order; the checkout support use cases form a second column and are reached
+' only by dashed <<include>> / <<extend>> / <<uses>> arrows.
+' ---------------------------------------------------------------------------
+skinparam dpi 200
+skinparam pageMargin 12
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam roundcorner 10
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #FAFCFF
+skinparam packageBorderColor #2C3E50
+skinparam usecaseBackgroundColor #F0F4F8
+skinparam usecaseBorderColor #1A5276
+skinparam ArrowColor #2C3E50
+skinparam linetype polyline
+skinparam nodesep 34
+skinparam ranksep 60
+left to right direction
+actor "Guest" as guest
+actor "Registered\nCustomer" as cust
+rectangle "Storefront Subsystem" as sys {
+  usecase "UC-01: Browse, Search\n& Filter Catalogue" as UC1
+  usecase "UC-02: View Product &\nVariant Details" as UC2
+  usecase "UC-03: Manage\nShopping Cart" as UC3
+  usecase "UC-06: Checkout &\nPlace Order" as UC6
+  usecase "UC-07: Track Order\nStatus" as UC7
+  usecase "Reserve Variant Stock\n(2-hour operating hold)" as stock
+  usecase "Pay Online\n(Bank Transfer QR / VNPay)" as online
+  usecase "Pay on Delivery (COD)" as cod
+  UC1 -[hidden]right- UC2
+  UC2 -[hidden]right- UC3
+  UC3 -[hidden]right- UC6
+  UC6 -[hidden]right- UC7
+  online -[hidden]left- UC6
+  cod -[hidden]left- UC6
+  UC1 -[hidden]right- stock
+}
+actor "Payment\nGateway (VNPay)" as gw <<External>>
+cust -left-|> guest
+guest --> UC1
+guest --> UC2
+guest --> UC3
+guest --> UC6
+guest --> UC7
+UC6 ..> stock : <<include>>
+online ..> UC6 : <<extend>>
+cod ..> UC6 : <<extend>>
+online ..> gw : <<uses>>
+@enduml

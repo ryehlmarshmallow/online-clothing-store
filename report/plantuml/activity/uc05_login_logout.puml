@@ -1,0 +1,78 @@
+@startuml uc05_login_logout
+' UC-05  Log in and log out. Short action lines keep the three lanes narrow enough
+' to print inside the text block at the same font size as the other diagrams.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam ActivityPadding 5
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+' Lane order is User - Auth Cookie - Storefront so the cookie hop stays short in
+' both the login and the logout flow.
+|#EBF5FB|User|
+|#FEF5E7|Auth Cookie Service|
+|#E8F8F5|Storefront System|
+|#EBF5FB|User|
+start
+:Enter email or
+phone and password;
+
+|#E8F8F5|Storefront System|
+:Look up the account
+by email, then by
+the phone;
+:Reject a missing or
+disabled account
+with 401;
+if (BCrypt hash
+matches?) then (yes)
+  :Issue a signed JWT
+  with a 24-hour TTL;
+  |#FEF5E7|Auth Cookie Service|
+  :Set-Cookie
+  ACCESS_TOKEN:
+  HttpOnly,
+  SameSite Lax,
+  path /, 24 h;
+  |#EBF5FB|User|
+  :Land on the page
+  for the role;
+  stop
+else (no)
+  |#E8F8F5|Storefront System|
+  :Return 401 invalid
+  credentials;
+  |#EBF5FB|User|
+  :Correct the password
+  and retry;
+  stop
+endif
+
+|#EBF5FB|User|
+start
+:Click log out;
+
+|#E8F8F5|Storefront System|
+:Drop the cached user
+and invalidate the
+query cache;
+
+|#FEF5E7|Auth Cookie Service|
+:Clear ACCESS_TOKEN
+with max-age 0;
+
+|#EBF5FB|User|
+:Return to the public
+storefront;
+stop
+@enduml

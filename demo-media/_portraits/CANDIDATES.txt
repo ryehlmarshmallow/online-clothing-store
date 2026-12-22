@@ -1,0 +1,48 @@
+Male try-on portrait candidates
+===============================
+All selected portraits are authentic photographs (no generative AI). Each was
+downloaded from Pexels at up to 1200 px on the long edge, cropped to 3:4 around
+the subject, converted to a 768x1024 JPEG (quality 92) and stripped of metadata.
+
+Selected (person-male-01 ... person-male-04)
+--------------------------------------------
+person-male-01.jpg
+  title:   Portrait of a Male Model in Studio Lighting
+  author:  Marina Endzhirgli
+  source:  https://www.pexels.com/photo/portrait-of-a-male-model-in-studio-lighting-31510091/
+  framing: head and upper torso, dark neutral studio background
+  sha256:  b70a13aa4172967fb7017c1dcc5a29803d7cc9e190b1680feff3145f307911a7
+
+person-male-02.jpg
+  title:   Stylish Male Model in Studio Black and White
+  author:  Sueda Guzeldere
+  source:  https://www.pexels.com/photo/stylish-male-model-in-studio-black-and-white-39915424/
+  framing: three-quarter/full body, white studio background
+  sha256:  0ac2f6892767a55ee2927257a426c0a23d1cc24bd836bcd4baafea5707670f72
+
+person-male-03.jpg
+  title:   Casual Fashion Portrait of a Young Man
+  author:  Mohammed Hassan
+  source:  https://www.pexels.com/photo/casual-fashion-portrait-of-a-young-man-29727777/
+  framing: three-quarter/full body, light grey studio background
+  sha256:  91d214bfd45e7d3e5c55719620ae312fee3b7c695e89a3e309dbeb0b803984b1
+
+person-male-04.jpg
+  title:   Portrait Photo of Smiling Man with His Arms Crossed Standing In Front of a Wall
+  author:  Italo Melo
+  source:  https://www.pexels.com/photo/portrait-photo-of-smiling-man-with-his-arms-crossed-standing-in-front-of-a-wall-2379004/
+  framing: head and upper torso, textured neutral wall
+  sha256:  0b02b115cb14ace674fd5c791ed4e66bec3f851b342a7263a59d34416910db82
+
+Set aside
+---------
+archive-ai/person-26-simon.png  (CatVTON men/Simon_1.png)
+archive-ai/person-27-yifeng.png (CatVTON men/Yifeng_0.png)
+  The two CatVTON demo portraits were moved here because their smooth, plastic
+  rendering and uniform lighting differ from the four photographic portraits
+  above; they are not used by the demo or the capture harness.
+
+Original women (person-01 ... person-25)
+----------------------------------------
+  VITON-HD test split, TryOnVirtual/VITON-HD-TEST on Hugging Face.
+  Kept for optional extra demos. VITON-HD contains no male portraits.

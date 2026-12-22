@@ -1,0 +1,52 @@
+@startuml uc18_users_config
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam ActivityPadding 8
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#F4ECF7|Administrator|
+start
+:Open System Administration;
+
+if (Administrative action?) then (Manage employees)
+  :List the accounts
+  and pick an employee;
+  :Set the role to CUSTOMER,
+  STAFF, MANAGER or ADMIN;
+  |#E8F8F5|Security and Config Module|
+  :Check the ADMIN-only
+  endpoint annotation;
+  :Persist the new role;
+  :Invalidate the old session
+  on the next request;
+  stop
+else (Edit configuration)
+  |#F4ECF7|Administrator|
+  :Edit the operating hours,
+  hold minutes, AI timeout,
+  AI spend cap or return
+  window days;
+  |#E8F8F5|Security and Config Module|
+  :Validate the HH:mm order
+  and integer lower bounds;
+  :Persist the value in
+  system_configs;
+  :Keep provider secrets
+  (AI_API_KEY, VNPAY_*)
+  in environment variables;
+  :Return the saved value
+  and the change timestamp;
+  stop
+endif
+@enduml

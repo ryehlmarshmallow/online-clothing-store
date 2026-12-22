@@ -1,0 +1,40 @@
+' Shared style for the report's crow's-foot entity-relationship diagrams.
+' Included by erd_core.puml, erd_commerce.puml and erd_governance.puml so all
+' three ERDs share one palette, one typography and one label convention.
+'
+' ELK is available in the installed PlantUML build (verified with `plantuml
+' -version`); its orthogonal router keeps every crow's foot square to the
+' table border and places labels beside their own segment, which the Graphviz
+' router could not guarantee. No source needs -up-/-down-/-left-/-right- hints.
+'
+' Layout contract for every ERD source:
+'   * PlantUML stays declarative: relationships keep the plain IE crow's-foot
+'     syntax, so cardinalities are read exactly as before;
+'   * every relationship is routed orthogonally, so no crow's foot is tilted;
+'   * relationship labels are plain column names, except logical UUID
+'     references, which keep their " (logical)" suffix.
+'
+' nodesep/ranksep below are the shared baseline; a diagram may raise them after
+' the !include (the later skinparam wins) but must not lower them below the
+' baseline, so the three figures stay visually consistent.
+
+!pragma layout elk
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 10
+skinparam entityBorderColor #334155
+skinparam entityBackgroundColor #F8FAFC
+skinparam entityFontSize 12
+skinparam entityAttributeFontSize 10
+skinparam nodesep 80
+skinparam ranksep 70
+hide empty methods
+hide circle

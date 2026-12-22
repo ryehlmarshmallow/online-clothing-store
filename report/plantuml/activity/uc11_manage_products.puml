@@ -1,0 +1,71 @@
+@startuml uc11_manage_products
+' Create is the then-arm (left) and the edit path is the else-arm (right) so the
+' price-approval hand-off never crosses the create column.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#F4ECF7|Staff|
+start
+:Open product admin and
+choose create or edit;
+
+|#E8F8F5|Back-Office System|
+if (Create?) then (yes)
+  :Validate unique SKUs,
+  size x colour pairs
+  and stock;
+  :Save product and
+  variants;
+  :Write INITIAL movements;
+  :Publish with no approval
+  and record the actor;
+  stop
+else (edit)
+  :Load product and
+  variants;
+endif
+
+|#F4ECF7|Staff|
+:Change copy, images,
+variant matrix or price;
+
+|#E8F8F5|Back-Office System|
+if (Edited by STAFF and the
+price changed?) then (no)
+  :Apply all changes,
+  price included;
+  stop
+else (yes)
+  :Keep the stored price;
+  :Create PRICE_CHANGE
+  request as PENDING;
+  :Save all non-price
+  changes;
+  |#F4ECF7|Manager / Admin|
+  :Review payload and
+  justification;
+  |#E8F8F5|Back-Office System|
+  if (Approved?) then (yes)
+    :Apply the base price
+    or variant override;
+    :Record reviewer and note;
+    stop
+  else (rejected)
+    :Mark the request REJECTED;
+    :Leave the price unchanged;
+    stop
+  endif
+endif
+@enduml

@@ -1,0 +1,78 @@
+@startuml uc06_checkout
+' The online-payment arm is the then-arm (left) and COD is the else-arm (right),
+' so neither branch has to cross the other one.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Customer|
+start
+:Enter the recipient name,
+delivery address and
+payment method;
+
+|#E8F8F5|Storefront System|
+:Reject inactive
+variants or quantity
+over 10;
+:Price from variant
+override or base
+price;
+if (In stock?) then (yes)
+  :Reserve stock
+  atomically;
+  :Create the order in
+  NEW with a unique
+  code;
+  :Hold expiry in
+  operating hours (2 h);
+else (no)
+  :List the sold-out
+  lines and stop;
+  stop
+endif
+:Show the order code
+(NEW);
+
+if (Payment method?) then (QR / VNPAY)
+  :Create payment txn
+  INITIATED, one key;
+  |#FEF5E7|Payment Gateway|
+  :Return the QR page or
+  the VNPay redirect;
+  :Buyer pays; a signed
+  callback is posted;
+  |#E8F8F5|Storefront System|
+  :Verify HMAC-SHA512
+  signature and amount;
+  if (Paid?) then (yes)
+    :Payment PAID, order
+    CONFIRMED;
+    stop
+  else (failed)
+    :Payment FAILED, order
+    stays NEW, retry
+    until the hold
+    expires;
+    stop
+  endif
+else (COD)
+  |#F4ECF7|Staff|
+  :Confirm in queue
+  (COD) and set
+  CONFIRMED;
+  stop
+endif
+
+@enduml

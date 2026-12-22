@@ -1,0 +1,70 @@
+@startuml uc15_approve_actions
+' Approve is the then-arm (left) and reject the else-arm (right).
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#F4ECF7|Staff or subsystem|
+start
+:Submit a sensitive
+action (refund,
+price change,
+stock adjustment,
+promotion or
+credit change);
+
+|#E8F8F5|Approval Engine|
+:Store a PENDING
+approval with
+type, target,
+payload snapshot
+and justification;
+:Make it visible in
+the manager queue;
+
+|#F4ECF7|Manager / Admin|
+:Open the approval
+queue;
+:Review the payload
+and the
+justification;
+if (Reviewer is the
+requester?) then (no)
+  |#E8F8F5|Approval Engine|
+  if (Decision?) then (approve)
+    :Apply the
+    underlying action
+    exactly once;
+    :Record reviewer,
+    note and timestamp;
+    stop
+  else (reject)
+    :Mark the request
+    REJECTED;
+    :Reject a return
+    case when the
+    request was its
+    refund;
+    :Record the
+    rejection note;
+    stop
+  endif
+else (yes)
+  |#E8F8F5|Approval Engine|
+  :Reject the
+  self-review with a
+  forbidden error;
+  stop
+endif
+@enduml

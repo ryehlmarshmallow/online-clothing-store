@@ -1,0 +1,73 @@
+@startuml uc14_exchange_refund
+' Exchange is the then-arm (left) and refund is the else-arm (right, next to the
+' manager lane), so the refund hand-off to the manager never crosses the
+' exchange column.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Customer|
+start
+:Open a COMPLETED
+order;
+:Choose refund or
+exchange with a
+reason;
+
+|#EAF7FB|Staff/System|
+:Reject
+out-of-window,
+duplicate or not
+done;
+:Create OPEN case,
+RET code, PENDING
+inspection;
+:Inspect the
+garment condition;
+if (Passed?) then (yes)
+  if (Exchange?) then (yes)
+    :Require an active
+    replacement +
+    stock;
+    :Restock returned
+    items;
+    :Deduct one unit;
+    :Close the case;
+    stop
+  else (refund)
+    :Record refund
+    amount;
+    :Set
+    AWAITING_MANAGER
+    and queue approval;
+    |#F4ECF7|Manager|
+    :Approve or reject
+    the refund;
+    |#EAF7FB|Staff/System|
+    if (Approved?) then (yes)
+      :Restock the items;
+      :Mark REFUNDED;
+      :Reverse the spend;
+      :Close the case;
+      stop
+    else (rejected)
+      :Mark REJECTED;
+      stop
+    endif
+  endif
+else (no)
+  :Mark REJECTED;
+  stop
+endif
+@enduml

@@ -1,0 +1,50 @@
+@startuml uc19_referral_link
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Potential Customer|
+start
+:Click a catalogue or
+product link in a
+Facebook Page post;
+
+|#E8F8F5|Storefront Client|
+:Parse utm_source,
+utm_campaign and the
+landing path;
+:Store them in
+localStorage;
+:Send a fire-and-forget
+POST /referrals/track;
+:Route to the linked
+product or collection;
+
+|#EBF5FB|Potential Customer|
+:Browse and add a variant
+to the cart;
+:Start checkout;
+
+|#E8F8F5|Storefront Client|
+:Attach utmSource and
+utmCampaign to the
+checkout payload;
+
+|#EAF7FB|Order System|
+:Persist both fields on
+the order at checkout;
+:Expose them in the
+back-office order views;
+stop
+@enduml

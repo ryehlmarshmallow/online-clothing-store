@@ -1,0 +1,56 @@
+@startuml uc03_manage_cart
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam ActivityPadding 6
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Customer|
+start
+:Select a variant and
+click add to cart;
+
+|#E8F8F5|Storefront Client|
+:Check the quantity against
+available stock;
+if (Enough stock?) then (yes)
+  :Append or update the
+  cart line in storage;
+  :Recalculate subtotal and
+  item count;
+  :Show the cart confirmation;
+else (no)
+  :Show "quantity
+  unavailable";
+endif
+
+|#EBF5FB|Customer|
+if (Change the cart?) then (change quantity)
+  :Increase or decrease
+  the line quantity;
+  |#E8F8F5|Storefront Client|
+  :Validate the new quantity
+  and recalculate;
+else (remove the line)
+  |#EBF5FB|Customer|
+  :Remove the line;
+  |#E8F8F5|Storefront Client|
+  :Delete the cart line and
+  recalculate the subtotal;
+endif
+
+|#EBF5FB|Customer|
+:Continue shopping or
+proceed to checkout;
+stop
+@enduml

@@ -1,0 +1,80 @@
+@startuml pkg_backend
+' Backend package diagram -- derived from backend/src/main/java/com/store/clothing
+'
+' Layout: ELK orthogonal routing. The three controller packages sit inside one
+' `controller` container, so their four shared dependencies leave the container
+' once instead of being drawn three times; that is what removes the old tangle in
+' the middle band. The five adapter packages sit together inside one `adapter`
+' container on a single row, so the five `port` arrows fan out cleanly. ELK routes
+' `config -> adapter.ai` and `scheduler -> repository` around the outside of the
+' middle cluster instead of slicing through it.
+'
+' Font sizes are deliberately larger than the report body: the 200 dpi render is
+' scaled down to the 6.32 in text width, and at this base size the printed text
+' lands at roughly 8 pt (12 pt base would print at about 6 pt).
+!pragma layout elk
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 22
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 17
+skinparam rectangleBorderColor #334155
+skinparam rectangleBackgroundColor #F1F5F9
+skinparam rectangleFontColor #1E293B
+
+package "controller" as ctrl {
+  rectangle "controller.storefront\n(session customer\nREST)" as cs #E8EEF7
+  rectangle "controller.admin\n(role-guarded\nback office)" as ca #E8EEF7
+  rectangle "controller.webhook\n(gateway\ncallbacks)" as cw #E8EEF7
+}
+rectangle "common\n(ApiError, exceptions)" as com #EEF2F7
+rectangle "dto.request\n(inbound payload\nrecords)" as dtreq
+rectangle "dto.response\n(outbound view\nrecords)" as dtres
+rectangle "config\n(@Configuration\nProperties)" as cfg #EEF2F7
+rectangle "security\n(JWT cookie +\nrate-limit filters)" as sec #EEF2F7
+rectangle "scheduler\n(@Scheduled\njobs)" as sch #EEF2F7
+rectangle "service\n(transactional\nbusiness rules)" as svc #DCE6F2
+rectangle "repository\n(Spring Data\nJPA ports)" as repo #DCE6F2
+package "adapter" as adp {
+  rectangle "adapter.ai" as adai #E7F0E8
+  rectangle "adapter.payment" as adpay #E7F0E8
+  rectangle "adapter.storage" as adst #E7F0E8
+  rectangle "adapter.otp" as adotp #E7F0E8
+  rectangle "adapter.delivery" as addel #E7F0E8
+}
+rectangle "domain.entity\n(JPA aggregates)" as ent
+rectangle "domain.enums\n(STRING vocabularies)" as en
+
+' ---- allowed dependencies ----------------------------------------------------
+' Controller-specific notes: webhook `parses` an inbound payload, the other two
+' `validate` theirs, so the shared edge carries both verbs.
+ctrl --> dtreq : validates / parses
+ctrl --> dtres : returns
+ctrl --> com : ApiError
+ctrl --> svc : calls
+svc --> repo : persists
+svc --> ent : mutates
+svc --> en : constants
+svc --> adai : port
+svc --> adpay : port
+svc --> adst : port
+svc --> adotp : port
+svc --> addel : port
+sch --> svc : invokes
+sch --> repo : expires
+sec --> repo : loads user
+cfg --> svc : properties
+cfg --> adai : provider keys
+
+' Keep the data layer above the adapter row so the five port arrows stay short
+' and the adapter container keeps its own band.
+repo -[hidden]down- adp
+@enduml

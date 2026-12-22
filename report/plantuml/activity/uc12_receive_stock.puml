@@ -1,0 +1,45 @@
+@startuml uc12_receive_stock
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#F4ECF7|Warehouse Staff|
+start
+:Open Inventory Receiving;
+:Select the product and the
+receiving variant, or type
+the exact SKU;
+:Enter the received quantity
+(at least 1);
+:Enter an optional supplier
+or batch reference code
+and a free-text note;
+:Confirm the intake;
+
+|#E8F8F5|Warehouse System|
+:Load the variant by id;
+:Increase the physical stock
+quantity by the intake;
+:Write one INTAKE stock
+movement with the reference,
+note and acting staff member;
+:Commit stock and movement
+in a single transaction;
+
+|#F4ECF7|Warehouse Staff|
+:See the updated available
+quantity and the new
+movement in the log;
+stop
+@enduml

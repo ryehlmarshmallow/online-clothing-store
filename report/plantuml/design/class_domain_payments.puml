@@ -1,0 +1,107 @@
+@startuml class_domain_payments
+' Payment / credit / try-on entities -- derived from domain/entity/*.java
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam nodesep 24
+skinparam ranksep 44
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 10
+skinparam classBorderColor #334155
+skinparam classBackgroundColor #F1F5F9
+skinparam classFontSize 13
+skinparam classAttributeFontSize 11
+hide empty methods
+hide circle
+
+class "User" as User <<reference>> {
+  - id : UUID
+}
+
+class "Product" as Product <<reference>> {
+  - id : UUID
+}
+
+class "PaymentTransaction" as Txn {
+  - id : UUID
+  - idempotencyKey : String [160]
+  - targetType : PaymentTargetType
+  - targetId : UUID
+  - payerUserId : UUID
+  - provider : String [40]
+  - gatewayTxnRef : String [120]
+  - amountVnd : long
+  - status : PaymentTxnStatus
+  - rawCallbackJson : String
+  - createdAt : Instant
+  - updatedAt : Instant
+}
+
+class "CreditOffer" as Offer {
+  - id : UUID
+  - code : String [40]
+  - name : String [120]
+  - offerType : CreditOfferType
+  - credits : int
+  - priceVnd : long
+  - validityDays : int
+  - active : boolean
+}
+
+class "CreditLedgerEntry" as Ledger <<append-only>> {
+  - id : UUID
+  - userId : UUID
+  - entryType : LedgerEntryType
+  - creditsDelta : int
+  - expiresAt : Instant
+  - idempotencyKey : String [160]
+  - referenceId : String [80]
+  - note : String [300]
+  - createdAt : Instant
+}
+
+class "TryOnSession" as TryOn {
+  - id : UUID
+  - userId : UUID
+  - consentId : UUID
+  - inputStorageKey : String [300]
+  - inputExpiresAt : Instant
+  - outputStorageKey : String [300]
+  - outputExpiresAt : Instant
+  - status : TryOnStatus
+  - providerName : String [60]
+  - latencyMs : Integer
+  - estimatedCostVnd : int
+  - creditLedgerId : UUID
+  - errorMessage : String [500]
+  - createdAt : Instant
+}
+
+class "ConsentRecord" as Consent {
+  - id : UUID
+  - userId : UUID
+  - policyVersion : String [30]
+  - purpose : String [80]
+  - consentedAt : Instant
+  - withdrawnAt : Instant
+}
+
+Txn ..> User : "  payerUserId\n "
+Txn -[hidden]right-> TryOn
+Offer -[hidden]right-> Ledger
+Ledger -[hidden]right-> Consent
+Ledger ..> User : "  userId\n "
+Consent ..> User : "  userId\n "
+TryOn ..> User : "  userId\n "
+TryOn --> Product : "product_id (FK)"
+TryOn ..> Ledger : "  creditLedgerId\n "
+TryOn ..> Consent : "  consentId\n "
+Txn ..> Offer : "  targetType=CREDIT_OFFER\n "
+
+@enduml

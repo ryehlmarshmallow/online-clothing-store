@@ -1,0 +1,78 @@
+@startuml uc09_purchase_credits
+' The duplicate-callback arm is the else-arm (right) so the paid flow keeps the
+' left column of the billing lane.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Registered Customer|
+start
+:Open the credit
+shop;
+:Pick a pack (20 /
+60) or the 30-day
+plan;
+:Confirm and pay
+online;
+
+|#E8F8F5|Billing Module|
+if (COD selected?) then (no)
+  :Create a payment
+  txn INITIATED with
+  an idempotency key;
+  :Redirect to the
+  gateway simulator
+  or VNPay;
+else (yes)
+  :Reject: packs need
+  an online payment
+  method;
+  stop
+endif
+
+|#FEF5E7|Payment Gateway|
+:Authorise and take
+the payment;
+:Send the signed
+callback;
+
+|#E8F8F5|Billing Module|
+:Verify signature
+and amount;
+if (Duplicate?) then (no)
+  if (Paid?) then (yes)
+    :Set the txn
+    SUCCESS;
+    :Append the ledger
+    grant with its
+    expiry;
+    |#EBF5FB|Registered Customer|
+    :See the new
+    balance and the
+    receipt;
+    stop
+  else (no)
+    |#E8F8F5|Billing Module|
+    :Set FAILED;
+    :Grant no credits;
+    stop
+  endif
+else (yes)
+  |#E8F8F5|Billing Module|
+  :Acknowledge and
+  ignore the
+  duplicate callback;
+  stop
+endif
+@enduml

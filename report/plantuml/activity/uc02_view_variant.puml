@@ -1,0 +1,50 @@
+@startuml uc02_view_variant
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#EBF5FB|Customer|
+start
+:Click a product card;
+
+|#E8F8F5|Storefront System|
+:Load the product, its size
+chart, images and variants;
+:Compute availability per
+variant as stock - reserved;
+:Render the product detail
+page with the first variant;
+
+|#EBF5FB|Customer|
+:Pick a colour and a size;
+
+|#E8F8F5|Storefront System|
+:Resolve the SKU price from
+the variant override or the
+product base price;
+if (Available quantity > 0?) then (yes)
+  :Show in stock and enable
+  add to cart;
+else (no)
+  :Show out of stock and
+  disable add to cart;
+endif
+
+|#EBF5FB|Customer|
+:Read the size chart and
+fabric specification;
+:Open the try-on entry point
+when signed in;
+stop
+@enduml

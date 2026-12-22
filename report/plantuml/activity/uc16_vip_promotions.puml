@@ -1,0 +1,67 @@
+@startuml uc16_vip_promotions
+' Promotion is the then-arm (left) and the tier edit is the else-arm (right), so
+' the manager approval stays in the left column and never crosses the stop stem
+' of the tier branch.
+skinparam dpi 200
+skinparam roundcorner 10
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 12
+skinparam defaultFontSize 12
+skinparam ActivityFontSize 12
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F0F4F8
+skinparam ActivityBorderColor #1A5276
+skinparam ActivityBorderThickness 1.2
+skinparam DiamondBackgroundColor #FEF9E7
+skinparam DiamondBorderColor #B7950B
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 1.2
+
+|#F4ECF7|Manager / Staff|
+start
+:Open VIP tiers and
+promotions;
+
+if (Promotion?) then (yes)
+  :Create a
+  storewide percentage
+  code with its
+  start and end;
+  |#E8F8F5|Pricing Engine|
+  :Validate dates and
+  unique code;
+  if (Staff author?) then (yes)
+    :Save
+    PENDING_APPROVAL
+    and queue approval;
+    |#F4ECF7|Manager / Staff|
+    :A manager
+    approves the
+    activation;
+    |#E8F8F5|Pricing Engine|
+    :Set ACTIVE and
+    drop the others;
+    stop
+  else (privileged)
+    :Activate at once
+    and drop the
+    others;
+    stop
+  endif
+else (VIP tiers)
+  |#F4ECF7|Manager / Staff|
+  :Edit the tiers:
+  Standard 0 %,
+  Silver 2M / 3 %,
+  Gold 5M / 5 %,
+  Diamond 10M / 8 %;
+  |#E8F8F5|Pricing Engine|
+  :Validate and
+  persist the tier
+  rows;
+  :Resolve the tier
+  from the
+  paid-order spend;
+  stop
+endif
+@enduml

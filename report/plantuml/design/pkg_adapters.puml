@@ -1,0 +1,90 @@
+@startuml pkg_adapters
+' Hexagonal ports -- derived from com.store.clothing.adapter.* and config.*
+' Two balanced bands: AI try-on + Payment in the upper row, Storage + OTP +
+' Delivery in the lower row. Inside a band the reading order never changes:
+' port -> adapters -> external system, so an arrow cannot leave its own band.
+skinparam dpi 200
+skinparam pageMargin 12
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam nodesep 26
+skinparam ranksep 34
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 10
+skinparam classBorderColor #334155
+skinparam classBackgroundColor #E7F0E8
+skinparam interfaceBackgroundColor #E8EEF7
+skinparam packageBorderColor #334155
+skinparam packageFontColor #1E293B
+skinparam packageBackgroundColor #F8FAFC
+hide circle
+hide empty members
+
+rectangle "AI try-on" as p_ai #F8FAFC {
+  interface "AiTryOnAdapter\nAI try-on port" as AI
+  class "MockAiTryOnAdapter" as MAI <<@Service>>
+  class "HttpAiTryOnAdapter" as HAI <<@Service>>
+  class "SdCppAiTryOnAdapter" as SDAI <<@Service>>
+  class "AI provider\nHTTP API" as AIAPI <<external>>
+  class "sd-server\n(stable-diffusion.cpp)" as SDAPI <<external>>
+}
+
+rectangle "Payment" as p_pay #F8FAFC {
+  interface "PaymentGatewayAdapter\npayment port" as PAY
+  class "MockPaymentAdapter" as MPAY <<@Service>>
+  class "VnPaySandboxAdapter" as VPAY <<@Service>>
+  class "VNPay sandbox" as VNP <<external>>
+}
+
+rectangle "Storage" as p_st #F8FAFC {
+  interface "StorageAdapter\nstorage port" as ST
+  class "InMemoryStorageAdapter" as MEM <<@Service @Profile(test)>>
+  class "S3StorageAdapter" as S3 <<@Service @Profile(!test)>>
+  class "S3-Compatible Storage\n(AWS S3 / R2, local emulator)" as OBJ <<external>>
+}
+
+rectangle "OTP" as p_otp #F8FAFC {
+  interface "SmsOtpAdapter\nSMS OTP port" as OTP
+  class "MockSmsOtpAdapter" as MSMS <<@Service>>
+  class "SMS gateway" as SMS <<external>>
+}
+
+rectangle "Delivery" as p_del #F8FAFC {
+  interface "DeliveryAdapter\nmanual delivery port" as DEL
+  class "ManualDeliveryAdapter" as MAN <<@Service>>
+  class "Carrier" as CARRIER <<external>>
+}
+
+' ---- two bands --------------------------------------------------------------
+' Two columns of capability bands. Each rail links an interface to the first
+' implementation of the next band, so a band occupies its own pair of ranks and
+' the columns stack instead of fanning out.
+AI -[hidden]right- PAY
+AI -[hidden]down- MEM
+PAY -[hidden]down- MSMS
+ST -[hidden]down- MAN
+
+' ---- realisations ----------------------------------------------------------
+MAI ..|> AI
+HAI ..|> AI
+SDAI ..|> AI
+MPAY ..|> PAY
+VPAY ..|> PAY
+MEM ..|> ST
+S3 ..|> ST
+MSMS ..|> OTP
+MAN ..|> DEL
+
+' ---- external calls --------------------------------------------------------
+HAI ..> AIAPI : "  HTTP multipart"
+SDAI ..> SDAPI : "  HTTP multipart\n(local GPU)"
+VPAY ..> VNP : "  redirect + HMAC"
+S3 ..> OBJ : "S3 API"
+MSMS ..> SMS : "logs code"
+MAN ..> CARRIER : "manual\ntracking"
+@enduml

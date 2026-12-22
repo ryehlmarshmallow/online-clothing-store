@@ -1,0 +1,81 @@
+@startuml arch_overview
+' System component diagram -- derived from compose files, nginx.conf, Dockerfiles, source.
+' The backend components sit in a two-row grid so the picture is not a narrow strip;
+' the datastores and providers form a second column to the right of the API chain.
+skinparam dpi 200
+skinparam pageMargin 12
+skinparam defaultFontName "Liberation Sans"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam nodesep 10
+skinparam ranksep 18
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam componentBorderColor #334155
+skinparam componentBackgroundColor #F1F5F9
+skinparam nodeBorderColor #1E293B
+skinparam nodeBackgroundColor #F8FAFC
+skinparam databaseBackgroundColor #E7F0E8
+skinparam cloudBackgroundColor #FDF2F2
+
+node "Browser" as browser {
+  component "React SPA (Vite build)\nlayouts + features/* + TanStack Query\nlib/api.ts: fetch /api/v1" as spa
+}
+
+node "frontend container\n(nginx:alpine)" as nginx {
+  component "nginx :80\nSPA fallback + /api/ proxy" as ngx
+}
+
+node "backend container\n(eclipse-temurin 25 JRE)" as backend {
+  component "JWT + rate-limit\nfilters" as filters
+  component "REST controllers\nstorefront | admin | webhook" as ctrls
+  component "Services\ndomain transactions;\nAI call outside TX" as svcs
+  component "@Scheduled\njobs" as jobs
+  component "GlobalExceptionHandler\n(ApiError)" as geh
+  component "Repositories + JPA" as repos
+
+  filters -[hidden]right- ctrls
+  ctrls -[hidden]right- svcs
+  jobs -[hidden]right- geh
+  geh -[hidden]right- repos
+  filters -[hidden]down- jobs
+  ctrls -[hidden]down- geh
+  svcs -[hidden]down- repos
+}
+
+database "PostgreSQL 18" as db
+
+rectangle "\nExternal providers (behind ports)" as ext #FDF2F2 {
+  cloud "AI try-on\nprovider" as ai
+  cloud "VNPay\nsandbox" as vnpay
+  cloud "SMS gateway\n(mock)" as sms
+  ai -[hidden]down- vnpay
+  vnpay -[hidden]down- sms
+}
+
+node "S3-Compatible Object Storage\n(AWS S3 / R2; local emulator in dev)" as s3
+
+browser -[hidden]down- nginx
+nginx -[hidden]down- backend
+backend -[hidden]down- db
+db -[hidden]right- s3
+backend -[hidden]right- ext
+
+spa --> ngx : "HTTPS JSON\n+ cookie"
+ngx --> filters : "proxy /api/ -> :8080"
+filters <--> ctrls : "chain"
+ctrls --> svcs : "calls"
+svcs --> repos : "JPA"
+repos --> db : "JDBC"
+svcs --> s3 : "  S3 API"
+svcs --> ext : "  HTTP multipart\n+ mock send"
+
+ctrls <--> ext : "redirect /\nHMAC"
+jobs --> repos : "schedule"
+ctrls ..> geh : "ApiException"
+@enduml

@@ -1,0 +1,91 @@
+@startuml class_services_c
+' Panel (c): virtual try-on, media, governance and loyalty.
+' The 17 controllers, 17 services, 8 of the 17 repositories and 5 adapter ports are
+' partitioned into three edge-disjoint slices: every bean appears in exactly one panel.
+' Solid: controller -> service. Dashed: service -> repository. Dotted: service -> adapter port.
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 10
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam nodesep 8
+skinparam ranksep 26
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam classStereotypeFontSize 9
+skinparam classStereotypeFontStyle plain
+skinparam classStereotypeFontColor #475569
+skinparam noteBackgroundColor #F8FAFC
+skinparam noteBorderColor #334155
+skinparam noteFontColor #334155
+skinparam noteFontSize 9
+
+<style>
+rectangle {
+  LineColor #334155
+  LineThickness 0.75
+  LineStyle 4-2
+  BackgroundColor #F8FAFC
+  FontColor #1E293B
+  FontSize 11
+}
+class {
+  LineColor #334155
+  LineThickness 1.2
+  BackgroundColor #F1F5F9
+  FontColor #1E293B
+  FontSize 11
+}
+</style>
+
+hide circle
+hide empty members
+
+rectangle "controller.admin" as c_admin {
+  class AdminApprovalController
+  class AdminPromotionController
+  class AdminConfigController
+}
+
+rectangle "controller.storefront" as c_store {
+  class PrivacyController
+  class TryOnController
+}
+
+rectangle "service" as svc {
+  class ApprovalService
+  class PromotionService
+  class SystemConfigService
+  class TryOnService
+  class MediaService
+  class LoyaltyService
+}
+
+rectangle "repository (Spring Data JPA)" as repo {
+  class ApprovalRequestRepository <<interface>>
+  class TryOnSessionRepository <<interface>>
+}
+
+rectangle "adapter ports" as ports {
+  class AiTryOnAdapter <<interface>>
+  class StorageAdapter <<interface>>
+}
+
+AdminApprovalController -[#334155]-> ApprovalService
+AdminPromotionController -[#334155]-> PromotionService
+AdminConfigController -[#334155]-> SystemConfigService
+PrivacyController -[#334155]-> TryOnService
+TryOnController -[#334155]-> TryOnService
+
+ApprovalService -[#475569,dashed]-> ApprovalRequestRepository
+PromotionService -[#475569,dashed]-> ApprovalRequestRepository
+SystemConfigService -[#475569,dashed]-> ApprovalRequestRepository
+TryOnService -[#475569,dashed]-> TryOnSessionRepository
+
+TryOnService -[#475569,dotted]-> AiTryOnAdapter
+TryOnService -[#475569,dotted]-> StorageAdapter
+MediaService -[#475569,dotted]-> StorageAdapter
+@enduml

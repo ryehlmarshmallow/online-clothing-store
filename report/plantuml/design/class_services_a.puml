@@ -1,0 +1,95 @@
+@startuml class_services_a
+' Panel (a): identity, catalogue and inventory.
+' The 17 controllers, 17 services, 8 of the 17 repositories and 5 adapter ports are
+' partitioned into three edge-disjoint slices: every bean appears in exactly one panel.
+' Solid: controller -> service. Dashed: service -> repository. Dotted: service -> adapter port.
+left to right direction
+skinparam dpi 200
+skinparam defaultFontName "Liberation Sans"
+skinparam pageMargin 10
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam backgroundColor #FFFFFF
+skinparam nodesep 8
+skinparam ranksep 26
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam ArrowFontSize 9
+skinparam classStereotypeFontSize 9
+skinparam classStereotypeFontStyle plain
+skinparam classStereotypeFontColor #475569
+skinparam noteBackgroundColor #F8FAFC
+skinparam noteBorderColor #334155
+skinparam noteFontColor #334155
+skinparam noteFontSize 9
+
+<style>
+rectangle {
+  LineColor #334155
+  LineThickness 0.75
+  LineStyle 4-2
+  BackgroundColor #F8FAFC
+  FontColor #1E293B
+  FontSize 11
+}
+class {
+  LineColor #334155
+  LineThickness 1.2
+  BackgroundColor #F1F5F9
+  FontColor #1E293B
+  FontSize 11
+}
+</style>
+
+hide circle
+hide empty members
+
+rectangle "controller.storefront" as c_store {
+  class AuthController
+  class ProductController
+}
+
+rectangle "controller.admin" as c_admin {
+  class AdminUserController
+  class AdminCreditController
+  class AdminProductController
+  class AdminInventoryController
+}
+
+rectangle "service" as svc {
+  class AuthService
+  class OtpService
+  class AdminUserService
+  class ProductService
+  class ProductAdminService
+  class InventoryService
+}
+
+rectangle "adapter ports" as ports {
+  class SmsOtpAdapter <<interface>>
+}
+
+rectangle "repository (Spring Data JPA)" as repo {
+  class UserRepository <<interface>>
+  class ProductRepository <<interface>>
+  class ProductVariantRepository <<interface>>
+}
+
+AuthController -[#334155]-> AuthService
+AuthController -[#334155]-> OtpService
+AdminUserController -[#334155]-> AdminUserService
+AdminCreditController -[#334155]-> AdminUserService
+ProductController -[#334155]-> ProductService
+AdminProductController -[#334155]-> ProductService
+AdminProductController -[#334155]-> ProductAdminService
+AdminInventoryController -[#334155]-> InventoryService
+
+AuthService -[#475569,dashed]-> UserRepository
+OtpService -[#475569,dashed]-> UserRepository
+AdminUserService -[#475569,dashed]-> UserRepository
+ProductService -[#475569,dashed]-> ProductRepository
+ProductAdminService -[#475569,dashed]-> ProductVariantRepository
+InventoryService -[#475569,dashed]-> ProductVariantRepository
+
+OtpService -[#475569,dotted]-> SmsOtpAdapter
+@enduml
